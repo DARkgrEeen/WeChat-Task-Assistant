@@ -1,4 +1,4 @@
-param([switch]$Test,[switch]$Preview,[switch]$Library,[string]$Module)
+param([switch]$Test,[switch]$Preview,[switch]$Library,[string]$Module,[switch]$WindowTest)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $compiler = Get-ChildItem -Path "$env:ProgramFiles\Microsoft Visual Studio\*\*\MSBuild\Current\Bin\Roslyn\csc.exe","$([Environment]::GetFolderPath('ProgramFilesX86'))\Microsoft Visual Studio\*\*\MSBuild\Current\Bin\Roslyn\csc.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -14,6 +14,7 @@ foreach ($ref in ('mscorlib System System.Core System.Drawing System.Windows.For
 if ($Module){
   $files = @('src\Models.cs',"src\$Module.cs".Replace("Extraction.cs","Extractor.cs"))
   if ($Module -eq 'Matching'){ $files += 'src\Extractor.cs' }
+  if ($Module -eq 'Capture'){ $files += 'src\CaptureGuard.cs','src\WindowFrame.cs' }
   if ($Test){
     $files += @("tests\$($Module)Tests.cs","build\Run$Module.cs")
     "class Run { [System.STAThread] static void Main() { WeChatTaskAssistant.$($Module)Tests.Run(); System.Console.WriteLine(""$Module OK""); } }" | Set-Content -LiteralPath "build\Run$Module.cs" -Encoding ASCII
@@ -22,7 +23,7 @@ if ($Module){
 } else {
   $files = @(Get-ChildItem 'src\*.cs' | ForEach-Object FullName)
   foreach($view in Get-ChildItem 'src\*.xaml'){ $opts+="/resource:$($view.FullName),$($view.Name)" }
-  if ($Test -or $Preview){
+  if ($Test -or $Preview -or $WindowTest){
     $files += @(Get-ChildItem 'tests\*.cs' | ForEach-Object FullName)
     $opts += '/target:exe','/out:build\Verify.exe','/define:TESTS','/win32manifest:src\app.manifest'
   }elseif($Library){ $opts+='/target:library','/out:build\WeChatTaskAssistant.dll' }
@@ -33,8 +34,9 @@ if ($Module){
 }
 & $compiler.FullName @opts @files
 if ($LASTEXITCODE -ne 0) {throw 'Compile failed'}
-if ($Test -or $Preview) {
+if ($Test -or $Preview -or $WindowTest) {
   if($Module){ & ".\build\$Module.exe" }
+  elseif ($WindowTest){ & '.\build\Verify.exe' --window-test }
   elseif ($Preview){ & '.\build\Verify.exe' --preview }
   else{ & '.\build\Verify.exe' --test }
   if ($LASTEXITCODE -ne 0){throw "Tests failed. Exit $LASTEXITCODE"}

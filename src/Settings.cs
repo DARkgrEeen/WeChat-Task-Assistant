@@ -14,7 +14,8 @@ namespace WeChatTaskAssistant
         void Settings(){Show(SettingsDialog());}
         Dialog SettingsDialog()
         {
-            var u=Make("使用与设置","微信任务助手 2.1  ·  仅在按快捷键时识别前台微信或企业微信。",560,735);
+            var u=Make("使用与设置","微信任务助手 " + typeof(Board).Assembly.GetName().Version.ToString(3) +
+                "  ·  仅在按快捷键时识别前台微信或企业微信。",560,735);
             var capture=Box(u.Content,0);
             var saveShortcut=ShortcutEditor(u,capture);
             var language=Capture.LanguageStatus();

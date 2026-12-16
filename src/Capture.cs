@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -18,11 +17,10 @@ namespace WeChatTaskAssistant
 {
     // One explicit invocation captures one visible client rectangle. No window
     // handles, screen pixels, clipboard data or OCR engines are kept between calls.
-    public static class Capture
+    public static partial class Capture
     {
         private const string InstallOcr = "请在 Windows 设置的“时间和语言 → 语言和区域”中安装简体中文及光学字符识别组件，或手动新建任务。";
         private const string NotChat = "请先把要整理的微信或企业微信聊天窗口切到前台，再按快捷键。";
-        private const string Obscured = "聊天窗口被遮挡、移出屏幕或刚刚发生变化。请关闭弹窗和悬浮窗，让整个聊天窗口可见后重试。";
 
         public static string LanguageStatus()
         {
@@ -45,9 +43,9 @@ namespace WeChatTaskAssistant
 
         public static async Task<List<ChatLine>> ReadForegroundAsync()
         {
-            // Get the pixels before yielding so a UI update cannot replace the
-            // intended window between the hotkey and capture.
-            using (var screen = Snapshot())
+            // Pin the target before yielding. Never switch to a different window mid-capture.
+            var window = GetForegroundWindow();
+            using (var screen = await SnapshotAsync(window).ConfigureAwait(false))
                 return await RecognizeAsync(screen).ConfigureAwait(false);
         }
 
@@ -307,96 +305,5 @@ namespace WeChatTaskAssistant
         private delegate bool MonitorCallback(IntPtr monitor, IntPtr dc, ref Rect bounds, IntPtr data);
         [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorCallback cb, IntPtr data);
 
-        private static Rectangle VisibleArea(IntPtr window)
-        {
-            if (window == IntPtr.Zero || window != GetForegroundWindow() || IsIconic(window) || !IsWindowVisible(window))
-                throw new InvalidOperationException(NotChat);
-            uint pid;
-            if (GetWindowThreadProcessId(window, out pid) == 0) throw new InvalidOperationException(NotChat);
-            using (var p = Process.GetProcessById((int)pid))
-            {
-                switch (p.ProcessName.ToLowerInvariant())
-                {
-                    case "weixin": case "wechat": case "wecom": case "wxwork": break;
-                    default: throw new InvalidOperationException(NotChat);
-                }
-            }
-            Rect client, frame;
-            var origin = Point.Empty;
-            if (!GetClientRect(window, out client) || !ClientToScreen(window, ref origin) ||
-                DwmGetWindowAttribute(window, 9, out frame, 16) != 0)
-                throw new InvalidOperationException(Obscured);
-            var area = Rectangle.Intersect(new Rectangle(origin.X, origin.Y, client.Right, client.Bottom),
-                Rectangle.FromLTRB(frame.Left, frame.Top, frame.Right, frame.Bottom));
-            area.Inflate(-8, -8);  // exclude rounded corners and any underlying desktop
-            if (area.Width < 220 || area.Height < 180)
-                throw new InvalidOperationException("当前微信窗口过小，请展开聊天窗口后再试。");
-            if ((long)area.Width * area.Height > 36000000)
-                throw new InvalidOperationException("当前微信窗口过大，请缩小窗口后再试。");
-            using(var unseen=new Region(area))
-            using(var transform=new Matrix()) {
-                if (!EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero,
-                    delegate(IntPtr monitor, IntPtr dc, ref Rect bounds, IntPtr data)
-                    {
-                        unseen.Exclude(Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom));
-                        return true;
-                    }, IntPtr.Zero) || unseen.GetRegionScans(transform).Length!=0)
-                    throw new InvalidOperationException(Obscured);
-            }
-
-            // Check only geometry of top-level windows above the target. Reject
-            // overlaps conservatively, including popups owned by the same app.
-            int count = 0;
-            for (var h = GetWindow(window, 3); h != IntPtr.Zero; h = GetWindow(h, 3))
-            {
-                if (++count > 1024) throw new InvalidOperationException(Obscured);
-                if (!IsWindowVisible(h) || IsIconic(h)) continue;
-                uint key, flags; byte alpha;
-                if (GetLayeredWindowAttributes(h, out key, out alpha, out flags) && (flags & 2) != 0 && alpha == 0) continue;
-                int cloaked;
-                if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) continue;
-                Rect r;
-                if (DwmGetWindowAttribute(h, 9, out r, 16) != 0 && !GetWindowRect(h, out r))
-                    throw new InvalidOperationException(Obscured);
-                if (r.Right > r.Left && r.Bottom > r.Top &&
-                    area.IntersectsWith(Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom)))
-                    throw new InvalidOperationException(Obscured);
-            }
-            if (window != GetForegroundWindow()) throw new InvalidOperationException(Obscured);
-            return area;
-        }
-
-        private static Bitmap Snapshot()
-        {
-            IntPtr old = IntPtr.Zero;
-            try
-            {
-                old = SetThreadDpiAwarenessContext(new IntPtr(-4));
-                if (old == IntPtr.Zero) old = SetThreadDpiAwarenessContext(new IntPtr(-3));
-                if (old == IntPtr.Zero) throw new InvalidOperationException("无法确定屏幕缩放比例，请手动新建任务。");
-                var window = GetForegroundWindow();
-                var area = VisibleArea(window);
-                // BitBlt does not guarantee an opaque alpha channel. RGB ensures
-                // GDI+ will not discard such pixels when scaling the capture.
-                var result = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppRgb);
-                try
-                {
-                    using (var g = Graphics.FromImage(result))
-                        g.CopyFromScreen(area.Location, Point.Empty, area.Size, CopyPixelOperation.SourceCopy);
-                    if (VisibleArea(window) != area) throw new InvalidOperationException(Obscured);
-                    return result;
-                }
-                catch { result.Dispose(); throw; }
-            }
-            catch (InvalidOperationException) { throw; }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException("无法安全截取微信窗口。请切回微信重试，或手动新建任务。", ex);
-            }
-            finally
-            {
-                if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old);
-            }
-        }
     }
 }

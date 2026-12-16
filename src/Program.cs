@@ -16,7 +16,7 @@ using System.Security.Principal;
 
 [assembly: AssemblyTitle("微信任务助手")]
 [assembly: AssemblyDescription("本地识别与任务跟进")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.1.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace WeChatTaskAssistant
@@ -33,6 +33,9 @@ namespace WeChatTaskAssistant
         static int Main(string[] args)
         {
             try {
+#if TESTS
+                if(args.Contains("--window-test")) return WindowCaptureProbe.Run();
+#endif
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.Resources = Load<ResourceDictionary>("Theme.xaml");
 #if TESTS
@@ -127,6 +130,7 @@ namespace WeChatTaskAssistant
         {
             ico = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
             var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("微信任务助手  " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3)).Enabled=false;
             menu.Items.Add("打开微信任务助手",null,(s,e)=>Open());
             menu.Items.Add("新建任务",null,(s,e)=>{if(dialogs==0){Open(); Edit(null);}});
             menu.Items.Add("使用与设置",null,(s,e)=>{ if(dialogs==0){Open();Settings();} });

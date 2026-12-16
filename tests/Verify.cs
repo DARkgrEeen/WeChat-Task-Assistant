@@ -26,6 +26,7 @@ namespace WeChatTaskAssistant
                 Board.FlowTests();Console.WriteLine("Project, history and review decisions OK");
                 StorageTests.Run();Console.WriteLine("Storage OK");
                 TransferTests.Run();Console.WriteLine("Transfer OK");
+                ScreenMatchTests.Run();Console.WriteLine("Window frame alignment and overlay masking OK");
                 Console.WriteLine(Capture.LanguageStatus());CaptureTests.Run();Console.WriteLine("OCR OK");
                 using(var empty=new System.Drawing.Region(new System.Drawing.Rectangle(-120,40,240,200)))
                 using(var transform=new System.Drawing.Drawing2D.Matrix()){
