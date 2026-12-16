@@ -46,7 +46,7 @@ namespace WeChatTaskAssistant
                     x.Title==c.Title&&(x.Project??"")== (c.Project??"")&&(x.Person??"")== (c.Person??"")&&x.Kind==c.Kind&&x.Due==c.Due);
                 var draft=Draft(c);
                 plan.Add(new ReviewItem{Input=c,Task=draft,Similar=match,InBatch=inBatch,Archived=archived,
-                    Action=match==null&&!inBatch&&!archived&&!c.Update?Resolution.New:Resolution.Skip});
+                    Action=match==null&&!inBatch&&!archived&&!c.Update&&string.IsNullOrEmpty(c.Uncertain)?Resolution.New:Resolution.Skip});
                 if(!c.Update)drafts.Add(draft);
             }
             return plan;
@@ -118,7 +118,9 @@ namespace WeChatTaskAssistant
             var title=Txt("",15,Ink,true);
             var details=Add(box,Txt("",13),6);
             var reminder=Add(box,Txt("",12,Muted),4);
-            if(!string.IsNullOrWhiteSpace(c.Source))Add(box,Txt(c.Source,13,Muted),7).LineHeight=19;
+            if(!string.IsNullOrWhiteSpace(c.Cleaned))Add(box,Txt("整理后   "+c.Cleaned,13,Secondary),8).LineHeight=20;
+            if(!string.IsNullOrWhiteSpace(c.Source))Add(box,Txt((c.Ai?"原文   ":"")+c.Source,13,Muted),7).LineHeight=19;
+            if(!string.IsNullOrWhiteSpace(c.Uncertain))Add(box,Txt("需核对   "+c.Uncertain,13,"#9A520C",true),6).LineHeight=20;
             if(!String.IsNullOrEmpty(c.Hint)){
                 var hint=String.IsNullOrEmpty(c.Change)?c.Hint:c.Hint.Replace("可能是改期、取消或完成，请核对原任务",
                     c.Change=="complete"?"对方可能已办完，请核对":c.Change=="cancel"?"可能已取消，请核对":"可能已改期，请核对");
@@ -185,7 +187,7 @@ namespace WeChatTaskAssistant
             title.Margin=new Thickness(0,0,8,0);
             top.Children.Add(title);paint();
         }
-        Dialog ReviewWindow(List<Candidate> found,bool demo)
+        Dialog ReviewWindow(List<Candidate> found,bool demo,List<ChatLine> ignored=null)
         {
             int repeats;
             bool fromInbox=found.Any(c=>c.DraftId!=null);
@@ -195,8 +197,11 @@ namespace WeChatTaskAssistant
                 demo?"以下为虚构对话，体验结束后不会保存。":
                 plan.Count==0?"已自动跳过 "+repeats+" 项完全重复的待办。原任务和提醒保持不变。"+(fromInbox?"可以在收集箱移除这些草稿。":""):
                 (repeats>0?"已自动跳过 "+repeats+" 项重复任务。":"")+
-                (fromInbox?"日期按收集当天推算。跳过的草稿会留在收集箱。":"日期按今天推算。相似或有变动的任务默认跳过，请选择处理方式。"),604,710);
+                (fromInbox?"日期按收集当天推算。跳过的草稿会留在收集箱。":
+                found.Any(c=>c.Ai)?"日期按提取当天推算。相似、变动和有疑点的任务默认跳过，请核对后选择。":
+                "日期按今天推算。相似或有变动的任务默认跳过，请选择处理方式。"),604,710);
             foreach(var item in plan)ReviewCard(u,item,demo);
+            ShowUnused(u.Content,ignored);
             if(!demo&&plan.Count!=0){
                 u.Action("确认保存",()=>{
                     try{
@@ -209,6 +214,6 @@ namespace WeChatTaskAssistant
             }else u.Action(demo?"结束体验":"知道了",()=>u.Win.Close(),true).IsDefault=true;
             return u;
         }
-        internal void Review(List<Candidate> found,bool demo){ Show(ReviewWindow(found,demo),!demo); }
+        internal void Review(List<Candidate> found,bool demo,List<ChatLine> ignored=null){ Show(ReviewWindow(found,demo,ignored),!demo); }
     }
 }

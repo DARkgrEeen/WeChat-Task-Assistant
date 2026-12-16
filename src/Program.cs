@@ -16,7 +16,7 @@ using System.Security.Principal;
 
 [assembly: AssemblyTitle("微信任务助手")]
 [assembly: AssemblyDescription("本地识别与任务跟进")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace WeChatTaskAssistant
@@ -100,6 +100,8 @@ namespace WeChatTaskAssistant
         {
             store = storage;
             items = store.Load();
+            try{ai=AiOptions.Load(store.Folder);}
+            catch(InvalidDataException){aiSettingsDamaged=true;}
             mail = new ReminderMail(store.Folder, message=>{
                 if(tray==null || exiting)return;
                 inboxNotice=false;
@@ -184,7 +186,8 @@ namespace WeChatTaskAssistant
                 tray.Text="微信任务助手 · 正在本机识别";
                 var lines=await Capture.ReadForegroundAsync(useCodex);
                 if(exiting) return;
-                var found=useCodex ? await AnalyzeAsync(lines,time) : Extractor.Extract(lines,time);
+                List<ChatLine> ignored=null;
+                var found=useCodex ? await AnalyzeAsync(lines,time,value=>ignored=value) : Extractor.Extract(lines,time);
                 if(found==null) return;
                 if(exiting) return;
                 if(found.Count==0) {
@@ -192,7 +195,7 @@ namespace WeChatTaskAssistant
                     return;
                 }
                 if(quickMode) Queue(found,time);
-                else Review(found,false);
+                else Review(found,false,ignored);
             } catch(OperationCanceledException) { }
               catch(InvalidOperationException e) { if(!exiting) Say(e.Message,"这次未能提取"); }
               catch(Exception) { if(!exiting) Say("这次识别未完成。请确认聊天窗口完整可见，或到「使用与设置」检查中文识别组件。","这次未能提取"); }

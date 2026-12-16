@@ -12,6 +12,10 @@ namespace WeChatTaskAssistant
     public class Candidate
     {
         public bool Ai { get; set; }
+        // Review only; neither the OCR text nor its rewrite is an Entry field.
+        public string Cleaned { get; set; } = "";
+        public string Uncertain { get; set; } = "";
+        public int[] EvidenceIds { get; set; } = Array.Empty<int>();
         public string DraftId { get; set; }
         public string Project { get; set; }
         public string Change { get; set; }

@@ -130,7 +130,7 @@ namespace WeChatTaskAssistant
         {
             var mode=Get<Button>("Mode");
             mode.Content=analysisRequest!=null?"正在整理  ·  取消":useCodex?(autoSend?"Codex · 直接发送":"Codex · 发送前预览")+"  ⇄":"本地模式  ⇄";
-            mode.ToolTip=analysisRequest!=null?"取消本次 AI 整理":"更换整理模式，不会删除本机任务";
+            mode.ToolTip=analysisRequest!=null?"取消本次 AI 整理":useCodex?AiLabel(ai)+"\n点击更换模式，模型可在「使用与设置」中调整。":"更换整理模式，不会删除本机任务";
         }
     }
 }

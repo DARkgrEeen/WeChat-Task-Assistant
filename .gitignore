@@ -7,6 +7,8 @@
 tasks.lock
 mail.dat.tmp
 mail.dat.lock
+ai-options.dat.tmp
+ai-options.dat.lock
 mail-events.dat.tmp
 hotkey.txt
 quick-mode

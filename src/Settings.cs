@@ -27,6 +27,7 @@ namespace WeChatTaskAssistant
             var preview=Add(rules,new CheckBox{Content=" 发送给 Codex 前先预览文字",IsChecked=!autoSend,
                 Visibility=useCodex?Visibility.Visible:Visibility.Collapsed},9);
             preview.ToolTip="取消勾选后，本次运行按快捷键会直接发送本次识别的全部消息。";
+            AddAiSettings(rules);
             Add(rules,Txt("提取的任务默认提前 15 分钟提醒。仅有日期时当天 9 点提醒，没写日期时次日 9 点提醒，均可修改。关闭主窗口后在托盘运行，退出后暂停提醒。",13,Muted),7).LineHeight=21;
             AddMailSettings(rules);
             var move=Box(u.Content);

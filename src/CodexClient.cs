@@ -19,6 +19,9 @@ namespace WeChatTaskAssistant
         const string Login = "请先在这台电脑的 Codex 中登录 ChatGPT，再点「重新检测」。不会复制其他电脑的登录。";
         const string LoginFailed = "无法完成 Codex 登录检查。请在本机打开 Codex 完成登录后重试。";
         const string Failed = "Codex 没有完成整理。请检查网络、登录状态及可用额度，或改用本地规则。";
+        const string CatalogFailed = "无法获取 Codex 模型列表。请检查网络、登录状态及 Codex 版本，或手动填写模型 ID。";
+        internal const int CatalogLimit = 8 * 1024 * 1024;
+        internal const string CatalogArguments = "--no-daemon debug models";
         static readonly Encoding Utf8 = new UTF8Encoding(false);
         static readonly ConcurrentDictionary<Task,byte> running=new ConcurrentDictionary<Task,byte>();
 
@@ -134,15 +137,44 @@ namespace WeChatTaskAssistant
 
         // No conversation in argv, session files, or the schema. Use a fresh
         // working directory and no user-defined MCP servers, plugins or hooks.
-        internal const string Arguments =
+        const string ExtractPrefix =
             "--no-daemon -a never exec --ephemeral --ignore-user-config --skip-git-repo-check --sandbox read-only --color never " +
             "-c features.shell_tool=false -c features.unified_exec=false -c features.apps=false -c features.plugins=false " +
             "-c features.hooks=false -c features.multi_agent=false -c features.memories=false -c features.shell_snapshot=false " +
-            "-c web_search=disabled -c project_doc_max_bytes=0 -c model_reasoning_effort=low " +
-            "-c history.persistence=none -c analytics.enabled=false -c feedback.enabled=false --output-schema schema.json -";
+            "-c web_search=disabled -c project_doc_max_bytes=0 " +
+            "-c history.persistence=none -c analytics.enabled=false -c feedback.enabled=false";
+        internal static string Arguments { get { return BuildArguments(new AiOptions()); } }
+
+        internal static string BuildArguments(AiOptions options)
+        {
+            return PrepareArguments(options,out _);
+        }
+
+        static string PrepareArguments(AiOptions options,out int timeoutMs)
+        {
+            if(options==null)throw new FormatException("请先选择模型和推理强度，或恢复默认设置。");
+            // Capture both tokens before validating. Only a single ASCII model
+            // ID and an allowlisted effort may be interpolated into argv.
+            var values=new AiOptions{Model=options.Model,Effort=options.Effort};
+            values.Validate();
+            timeoutMs=ExtractionTimeout(values.Effort);
+            return ExtractPrefix + (values.Model==""?"":" --model "+values.Model) +
+                (values.Effort==""?"":" -c model_reasoning_effort="+values.Effort) +
+                " --output-schema schema.json -";
+        }
+
+        internal static int ExtractionTimeout(string effort)
+        {
+            switch(effort) {
+                case "none": case "minimal": case "low": return 90000;
+                case "medium": return 180000;
+                case "": case "high": return 300000;
+                default: return 600000;
+            }
+        }
 
         internal enum State { Missing, SignedOut, Ready, Other }
-        enum Command { Status, Login, Extract }
+        enum Command { Status, Login, Extract, Catalog }
 
         internal static async Task<State> StatusAsync(bool login,CancellationToken token)
         {
@@ -158,13 +190,33 @@ namespace WeChatTaskAssistant
             return status;
         }
 
-        internal static async Task<string> RunAsync(string prompt,CancellationToken token)
+        static async Task<string> ReadyClientAsync(CancellationToken token)
         {
-            if(string.IsNullOrWhiteSpace(prompt))throw new InvalidOperationException(Failed);
+            token.ThrowIfCancellationRequested();
             string exe=await LocateAsync(token).ConfigureAwait(false);
             if(exe==null)throw new InvalidOperationException(Missing);
             if(await CheckAsync(exe,token).ConfigureAwait(false)!=State.Ready)throw new InvalidOperationException(Login);
-            return (await Invoke(exe,Command.Extract,prompt,token).ConfigureAwait(false)).Output;
+            return exe;
+        }
+
+        internal static async Task<string> CatalogAsync(CancellationToken token)
+        {
+            string exe=await ReadyClientAsync(token).ConfigureAwait(false);
+            return (await Invoke(exe,Command.Catalog,null,token).ConfigureAwait(false)).Output;
+        }
+
+        internal static Task<string> RunAsync(string prompt,CancellationToken token)
+        {
+            return RunAsync(prompt,token,new AiOptions());
+        }
+
+        internal static async Task<string> RunAsync(string prompt,CancellationToken token,AiOptions options)
+        {
+            if(string.IsNullOrWhiteSpace(prompt))throw new InvalidOperationException(Failed);
+            int timeoutMs;
+            string arguments=PrepareArguments(options,out timeoutMs);
+            string exe=await ReadyClientAsync(token).ConfigureAwait(false);
+            return (await Invoke(exe,Command.Extract,prompt,token,arguments,timeoutMs).ConfigureAwait(false)).Output;
         }
 
         sealed class Result
@@ -248,6 +300,39 @@ namespace WeChatTaskAssistant
             }
         }
 
+        // Count the UTF-8 wire bytes rather than UTF-16 characters. A catalog
+        // may contain large embedded instructions; never log data or parse a
+        // truncated JSON document. The caller projects just the model fields.
+        internal static async Task<string> ReadCatalogAsync(StreamReader reader,CancellationToken token)
+        {
+            using(reader)
+            using(var buffer=new MemoryStream()) {
+                var block=new byte[16384];
+                try {
+                    for(;;) {
+                        token.ThrowIfCancellationRequested();
+                        int allowed=CatalogLimit-(int)buffer.Length;
+                        int n=await reader.BaseStream.ReadAsync(block,0,Math.Min(block.Length,allowed+1),token)
+                            .ConfigureAwait(false);
+                        if(n==0)break;
+                        if(n>allowed)throw new InvalidDataException();
+                        buffer.Write(block,0,n);
+                    }
+                    token.ThrowIfCancellationRequested();
+                    var result=new UTF8Encoding(false,true).GetString(buffer.GetBuffer(),0,(int)buffer.Length)
+                        .TrimStart('\uFEFF').Trim();
+                    if(result.Length==0)throw new InvalidDataException();
+                    return result;
+                } catch {
+                    token.ThrowIfCancellationRequested();
+                    throw new InvalidOperationException(CatalogFailed);
+                } finally {
+                    Array.Clear(block,0,block.Length);
+                    Array.Clear(buffer.GetBuffer(),0,(int)buffer.Length);
+                }
+            }
+        }
+
         static async Task WriteInput(Stream input,string prompt,CancellationToken token)
         {
             using(input) {
@@ -262,14 +347,15 @@ namespace WeChatTaskAssistant
 
         static async Task<Result> Exchange(Process process,Task exited,Command command,string prompt,CancellationToken token)
         {
-            var stdout=Drain(process.StandardOutput,command==Command.Login?0:65540,token);
-            var stderr=Drain(process.StandardError,command==Command.Login?0:65536,token);
+            var stdout=command==Command.Catalog?ReadCatalogAsync(process.StandardOutput,token):
+                Drain(process.StandardOutput,command==Command.Login?0:65540,token);
+            var stderr=Drain(process.StandardError,command==Command.Login || command==Command.Catalog?0:65536,token);
             var stdin=WriteInput(process.StandardInput.BaseStream,command==Command.Extract?prompt:null,token);
             await Task.WhenAll(stdout,stderr,stdin,exited).ConfigureAwait(false);
             return new Result{ExitCode=process.ExitCode,Output=stdout.Result,Error=stderr.Result};
         }
 
-        static async Task<Result> RunProcess(string exe,Command command,string prompt,CancellationToken token)
+        static async Task<Result> RunProcess(string exe,Command command,string prompt,string arguments,CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             string folder=Path.Combine(Path.GetTempPath(),"Wxta-Codex-"+Guid.NewGuid().ToString("N"));
@@ -278,7 +364,7 @@ namespace WeChatTaskAssistant
                 Directory.CreateDirectory(folder);
                 if(command==Command.Extract)File.WriteAllText(schema,AiTasks.Schema,Utf8);
                 var start=new ProcessStartInfo {
-                    FileName=exe,Arguments=command==Command.Status?"login status":command==Command.Login?"login":Arguments,
+                    FileName=exe,Arguments=arguments,
                     WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,
                     RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
                     StandardOutputEncoding=Utf8,StandardErrorEncoding=Utf8
@@ -310,22 +396,52 @@ namespace WeChatTaskAssistant
             }
         }
 
-        static async Task<Result> Invoke(string exe,Command command,string prompt,CancellationToken cancel)
+        internal static string ExtractionError(string stderr)
+        {
+            // The CLI may echo the prompt and model banner on stderr. Match
+            // failure markers only and return locally authored messages.
+            var error=(stderr??"").ToLowerInvariant();
+            if(error.Contains("unexpected argument") || error.Contains("unrecognized option"))
+                return "本机 Codex 版本不支持所需参数。请更新 Codex 后重试。";
+            if(error.Contains("429 too many requests") || error.Contains("usage limit") || error.Contains("rate limit"))
+                return "Codex 暂时达到使用限制，请稍后重试或改用本地规则。";
+            foreach(var line in error.Split('\n')) {
+                if(!line.Contains("unsupported") && !line.Contains("not support") && !line.Contains("doesn't support")
+                    && !line.Contains("not available") && !line.Contains("not found") && !line.Contains("does not exist")
+                    && !line.Contains("model_not_found") && !line.Contains("invalid") && !line.Contains("unknown")
+                    && !line.Contains("not have access") && !line.Contains("not allowed"))continue;
+                if(line.Contains("effort") || line.Contains("reasoning"))
+                    return "当前模型不支持所选推理强度。请在设置中改为模型默认值或选择其他强度。";
+                if(line.Contains("model"))
+                    return "当前 Codex 账号可能无法使用所选模型。请检查模型 ID，或在设置中改为跟随 Codex。";
+            }
+            if(error.Contains("429"))return "Codex 暂时达到使用限制，请稍后重试或改用本地规则。";
+            return Failed;
+        }
+
+        static async Task<Result> Invoke(string exe,Command command,string prompt,CancellationToken cancel,
+            string arguments=null,int timeoutMs=0)
         {
             Result result;
+            switch(command) {
+                case Command.Status: arguments="login status";timeoutMs=12000;break;
+                case Command.Login: arguments="login";timeoutMs=180000;break;
+                case Command.Catalog: arguments=CatalogArguments;timeoutMs=30000;break;
+            }
             using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancel)) {
-                timeout.CancelAfter(command==Command.Status?12000:command==Command.Login?180000:90000);
+                timeout.CancelAfter(timeoutMs);
                 var token=timeout.Token;
                 try {
                     // Process startup and shutdown can themselves block. The
                     // worker owns the process and its cleanup even on timeout.
-                    var run=Task.Run(()=>RunProcess(exe,command,prompt,token),token);
+                    var run=Task.Run(()=>RunProcess(exe,command,prompt,arguments,token),token);
                     running.TryAdd(run,0);
                     _=run.ContinueWith(t=>running.TryRemove(t,out _),CancellationToken.None,
                         TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
                     result=await Bounded(run,token).ConfigureAwait(false);
                 } catch {
                     cancel.ThrowIfCancellationRequested();
+                    if(command==Command.Catalog)throw new InvalidOperationException(CatalogFailed);
                     if(timeout.IsCancellationRequested)throw new InvalidOperationException("等待 Codex 超时，请检查网络后重试。");
                     throw new InvalidOperationException(command==Command.Extract?Failed:LoginFailed);
                 }
@@ -334,13 +450,10 @@ namespace WeChatTaskAssistant
                 if(result.Output==null || result.Error==null)throw new InvalidOperationException(LoginFailed);
             } else if(command==Command.Login) {
                 if(result.ExitCode!=0)throw new InvalidOperationException(LoginFailed);
+            } else if(command==Command.Catalog) {
+                if(result.ExitCode!=0 || string.IsNullOrWhiteSpace(result.Output))throw new InvalidOperationException(CatalogFailed);
             } else if(result.ExitCode!=0 || string.IsNullOrWhiteSpace(result.Output)) {
-                var err=result.Error??"";
-                if(err.Contains("unexpected argument") || err.Contains("unrecognized option"))
-                    throw new InvalidOperationException("本机 Codex 版本不支持所需参数。请更新 Codex 后重试。");
-                if(err.Contains("429") || err.Contains("usage limit"))
-                    throw new InvalidOperationException("Codex 暂时达到使用限制，请稍后重试或改用本地规则。");
-                throw new InvalidOperationException(Failed);
+                throw new InvalidOperationException(ExtractionError(result.Error));
             }
             return result;
         }

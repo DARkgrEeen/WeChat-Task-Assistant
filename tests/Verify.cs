@@ -20,6 +20,7 @@ namespace WeChatTaskAssistant
             {
                 ExtractionTests.Run();Console.WriteLine("Extraction OK");
                 AiTasksTests.Run();Console.WriteLine("AI schema, grounding and validation OK");
+                AiOptionsTests.Run();CodexClientTests.Run();Console.WriteLine("Model preferences, catalog and arguments OK");
                 MatchingTests.Run();Console.WriteLine("Matching OK");
                 HotkeysTests.Run();Console.WriteLine("Hotkeys OK");
                 ContactsTests.Run(); Console.WriteLine("Contacts OK");
@@ -99,6 +100,7 @@ namespace WeChatTaskAssistant
             Body.FontAndColor(Home);
             Refresh();
             ProbeModes(preview);
+            ProbeAiSettings(preview);
             ProbeMail(preview);
             Layout(Body,984,645,"Home",preview);
             var guide=GuideDialog();
