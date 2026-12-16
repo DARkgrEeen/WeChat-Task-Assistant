@@ -30,6 +30,9 @@ namespace WeChatTaskAssistant
             choosing=true;
             loginState=null;
             welcome=Program.Load<Grid>("Welcome.xaml");
+            if(mail.Failed)StartItem<TextBlock>("StartNote").Text="邮件提醒需要检查   ·   请前往「使用与设置」查看";
+            else if(mail.Profile.Enabled)StartItem<TextBlock>("StartNote").Text="两种模式共用本机任务清单   ·   已开启邮件提醒"+
+                (mail.Profile.IncludeTitles?"（含任务标题）":"（隐藏任务标题）");
             Home.Title="微信任务助手  ·  选择模式";
             Home.Content=welcome;
             StartItem<Button>("Local").Click+=(s,e)=>EnterMode(false);

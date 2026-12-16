@@ -1,37 +1,11 @@
-﻿$ErrorActionPreference='Stop'
-Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
-$exe = (Resolve-Path -LiteralPath 'dist\WeChatTaskAssistant.exe').Path
-$asm = [Reflection.Assembly]::LoadFrom($exe)
-$app = New-Object Windows.Application
-$app.ShutdownMode = 'OnExplicitShutdown'
-$app.Resources = [Windows.Markup.XamlReader]::Load($asm.GetManifestResourceStream('Theme.xaml'))
-$folder=Join-Path ([IO.Path]::GetTempPath()) ('wxtask-probe-'+[guid]::NewGuid().ToString('N'))
-$null = New-Item -ItemType Directory -Path $folder
-try{
- $file=Join-Path $folder 'hotkey.txt'
- [IO.File]::WriteAllText($file,([char]0x505C).ToString()+[char]0x7528)
- $storage = [WeChatTaskAssistant.Storage]::new([string]$folder)
- $type=$asm.GetType('WeChatTaskAssistant.Board')
- $flags = [Reflection.BindingFlags]'Instance,NonPublic,Public'
- $b = $type.GetConstructors($flags)[0].Invoke([object[]]@($storage))
- $window = $type.GetField('Home',$flags).GetValue($b)
- $window.ShowActivated = $false
- $window.Opacity = 0.0
- $window.ShowInTaskbar=$false
- $app.MainWindow = $window
- $type.GetMethod('Start',$flags).Invoke($b,@())
- $window.UpdateLayout()
- if(!$window.Content.FindName('Local') -or !$window.Content.FindName('Codex')){throw 'No mode choice'}
- $window.Content.FindName('Local').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
- $window.UpdateLayout()
- if($window.Content.FindName('Keycap').Text -ne ([char]0x505C).ToString()+[char]0x7528){throw 'Disabled hotkey mismatch'}
- if($window.Content.FindName('Demo').ActualWidth -lt 20){throw 'No WPF layout'}
- $window.Content.FindName('EmptyHeader').Text
- $window.Hide()
- $type.GetMethod('Quit',$flags).Invoke($b,@())
- 'Portable release initialized, laid out main window and shut down successfully'
-}finally{
- if($null -ne $b){$b.Dispose()}
- if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file}
- [IO.Directory]::Delete($folder,$false)
-}
+﻿# Run the packaged WPF executable in a Framework process even under pwsh.
+$ErrorActionPreference='Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$fx = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
+$output = Join-Path $root 'build\ReleaseProbe.exe'
+$exe = Join-Path $root 'dist\WeChatTaskAssistant.exe'
+if (!(Test-Path -LiteralPath $exe)) {throw 'Build the portable app first.'}
+& (Join-Path $fx 'csc.exe') /nologo /codepage:65001 /define:RELEASE_PROBE "/out:$output" "/r:$fx\WPF\PresentationFramework.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\System.Xaml.dll" (Join-Path $PSScriptRoot 'ReleaseProbe.cs')
+if ($LASTEXITCODE -ne 0) {throw 'Release probe compilation failed.'}
+& $output $exe
+if ($LASTEXITCODE -ne 0) {throw 'Release probe failed.'}

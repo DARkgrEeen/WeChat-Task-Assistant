@@ -60,5 +60,5 @@
       </Border>
     </Grid>
   </ScrollViewer>
-  <TextBlock Grid.Row="2" Text="仅在你按下快捷键时提取   ·   两种模式共用本机任务清单" HorizontalAlignment="Center" FontSize="12" Foreground="#697992" Margin="0,6,0,22"/>
+  <TextBlock Name="StartNote" Grid.Row="2" Text="仅在你按下快捷键时提取   ·   两种模式共用本机任务清单" HorizontalAlignment="Center" FontSize="12" Foreground="#697992" Margin="0,6,0,22"/>
 </Grid>

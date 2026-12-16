@@ -24,6 +24,9 @@ namespace WeChatTaskAssistant
                 HotkeysTests.Run();Console.WriteLine("Hotkeys OK");
                 ContactsTests.Run(); Console.WriteLine("Contacts OK");
                 FollowTests.Run(); Console.WriteLine("Follow-up OK");
+                MailProfileTests.Run(); Console.WriteLine("Encrypted mail profile OK");
+                MailTransportTests.Run(); Console.WriteLine("SMTP tests OK");
+                ReminderMailTests.Run(); Console.WriteLine("Mail scheduling, privacy and suppression OK");
                 Board.FlowTests();Console.WriteLine("Project, history and review decisions OK");
                 StorageTests.Run();Console.WriteLine("Storage OK");
                 TransferTests.Run();Console.WriteLine("Transfer OK");
@@ -96,6 +99,7 @@ namespace WeChatTaskAssistant
             Body.FontAndColor(Home);
             Refresh();
             ProbeModes(preview);
+            ProbeMail(preview);
             Layout(Body,984,645,"Home",preview);
             var guide=GuideDialog();
             var panel=(DockPanel)guide.Win.Content;

@@ -28,6 +28,7 @@ namespace WeChatTaskAssistant
                 Visibility=useCodex?Visibility.Visible:Visibility.Collapsed},9);
             preview.ToolTip="取消勾选后，本次运行按快捷键会直接发送本次识别的全部消息。";
             Add(rules,Txt("提取的任务默认提前 15 分钟提醒。仅有日期时当天 9 点提醒，没写日期时次日 9 点提醒，均可修改。关闭主窗口后在托盘运行，退出后暂停提醒。",13,Muted),7).LineHeight=21;
+            AddMailSettings(rules);
             var move=Box(u.Content);
             Add(move,Txt("换电脑使用",15,Ink,true));
             Add(move,Txt("各台电脑独立保存任务。复制程序即可使用本地模式，使用 Codex 需在该电脑上安装并确认登录。迁移时只添加本机没有的任务。",13,Muted),6).LineHeight=21;

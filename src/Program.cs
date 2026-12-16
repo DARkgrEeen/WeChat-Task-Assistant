@@ -16,7 +16,7 @@ using System.Security.Principal;
 
 [assembly: AssemblyTitle("微信任务助手")]
 [assembly: AssemblyDescription("本地识别与任务跟进")]
-[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace WeChatTaskAssistant
@@ -78,6 +78,8 @@ namespace WeChatTaskAssistant
         internal readonly Window Home;
         internal readonly Grid Body;
         readonly Storage store;
+        readonly ReminderMail mail;
+        bool editingMail;
         internal List<Entry> items;
         readonly string[] labels = { "F8", "F9", "Ctrl+Alt+T", "Ctrl+Alt+Q", "停用", "" };
         const int Off = 4;
@@ -98,6 +100,11 @@ namespace WeChatTaskAssistant
         {
             store = storage;
             items = store.Load();
+            mail = new ReminderMail(store.Folder, message=>{
+                if(tray==null || exiting)return;
+                inboxNotice=false;
+                tray.ShowBalloonTip(5000,"微信任务助手 · 请检查邮件提醒",message,Forms.ToolTipIcon.Warning);
+            });
             var work = SystemParameters.WorkArea;
             Home = new Window { Title = "微信任务助手  ·  工作清单", Width=Math.Min(work.Width,1000), Height=Math.Min(work.Height,700),
                 MinWidth=Math.Min(work.Width,760), MinHeight=Math.Min(work.Height,530), WindowStartupLocation=WindowStartupLocation.CenterScreen };
@@ -207,13 +214,14 @@ namespace WeChatTaskAssistant
             if(dialogs>0){Open();return;}
             exiting=true;
             CancelLogin(); CancelAnalysis();
+            mail.Dispose();
             pulse.Stop(); registered?.Dispose();
             await CodexClient.FinishAsync();
             Application.Current.Shutdown();
         }
         public void Dispose()
         {
-            exiting=true; CancelLogin(); CancelAnalysis(); pulse.Stop(); registered?.Dispose();
+            exiting=true; CancelLogin(); CancelAnalysis(); mail.Dispose(); pulse.Stop(); registered?.Dispose();
             if(tray!=null){ tray.Visible=false; tray.ContextMenuStrip?.Dispose(); tray.Dispose(); }
             ico?.Dispose();
         }
@@ -230,7 +238,10 @@ namespace WeChatTaskAssistant
         { return data.Where(e=>!e.Inbox && !e.Cancelled && !e.DoneAt.HasValue && e.Remind<=now).OrderBy(e=>e.Remind).ToList(); }
         void Tick()
         {
-            if(exiting || choosing || busy || dialogs>0) return;
+            if(exiting || choosing || !entered) return;
+            // A previous desktop reminder can still be open when the next mail is due.
+            if(!editingMail && mail.Profile.Enabled)_=mail.CheckAsync(items,DateTime.Now);
+            if(busy || dialogs>0) return;
             if(Home.IsVisible && (lastDay!=DateTime.Today || nextFlip<=DateTime.Now || lastMinute!=DateTime.Now.Minute)) Refresh();
             lastDay=DateTime.Today;
             var due=Alerts(items,DateTime.Now);

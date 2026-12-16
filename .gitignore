@@ -5,6 +5,9 @@
 *.tmp
 *.dat.new
 tasks.lock
+mail.dat.tmp
+mail.dat.lock
+mail-events.dat.tmp
 hotkey.txt
 quick-mode
 *.wxtask

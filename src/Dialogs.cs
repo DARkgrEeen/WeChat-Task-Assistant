@@ -227,8 +227,12 @@ namespace WeChatTaskAssistant
             var u=Make("待办提醒","关闭或查看清单后，剩余事项将在 10 分钟后再次提醒。",520,610);
             bool handled=false,openList=false;
             Func<bool,bool> apply=snooze=>{
-                var next=Follow.Postpone(items,entries,DateTime.Now,snooze);
-                return next.SequenceEqual(items) || Save(next);
+                var previous=items;
+                var next=Follow.Postpone(previous,entries,DateTime.Now,snooze);
+                if(next.SequenceEqual(previous))return true;
+                if(!Save(next))return false;
+                if(snooze)mail.Snoozed(previous,items);
+                return true;
             };
             var shownAt=entries.ToDictionary(x=>x.Id,x=>x.Remind,StringComparer.Ordinal);
             Action redraw=null;
