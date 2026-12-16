@@ -261,6 +261,9 @@ namespace WeChatTaskAssistant
             var keep = new List<Candidate>();
             foreach (var c in found.Where(x => x != null))
             {
+                // A model has already reconciled all source lines. Running the
+                // single-message change heuristic here could undo a split.
+                if (c.Ai) { keep.Add(c); continue; }
                 string body = LastMessage(c);
                 if (string.IsNullOrWhiteSpace(c.Project))
                 {

@@ -76,7 +76,7 @@
       </ScrollViewer>
     </Grid>
     <DockPanel Name="Footer" Grid.Row="4" Margin="1,13,1,0">
-      <TextBlock DockPanel.Dock="Right" Text="本机处理  ·  截图不落盘" Foreground="#728099" FontSize="12"/>
+      <Button Name="Mode" DockPanel.Dock="Right" Style="{StaticResource Plain}" Padding="5,2" FontSize="12" Foreground="#245DF5" ToolTip="切换本地模式或 Codex 模式"/>
       <TextBlock DockPanel.Dock="Left" Name="ListCaption" FontSize="12" Foreground="#61718A" VerticalAlignment="Center" Margin="0,0,12,0"/>
       <TextBlock Name="Status" FontSize="12" Foreground="#728099" TextTrimming="CharacterEllipsis"/>
     </DockPanel>

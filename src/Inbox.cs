@@ -61,7 +61,7 @@ namespace WeChatTaskAssistant
             Get<Button>("Redo").Click += (s,e) => Restore(true);
             Get<Button>("Batch").Click += (s,e) => ReviewDrafts(Filtered().Take(BatchSize));
             Home.PreviewKeyDown += (s,e) => {
-                if (Keyboard.Modifiers != ModifierKeys.Control) return;
+                if (choosing || Keyboard.Modifiers != ModifierKeys.Control) return;
                 if (e.Key == Key.F) {
                     var box = Get<TextBox>("Query");
                     box.Focus(); box.SelectAll(); e.Handled = true; return;

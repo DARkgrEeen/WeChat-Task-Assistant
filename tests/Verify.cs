@@ -19,6 +19,7 @@ namespace WeChatTaskAssistant
             if(!preview)
             {
                 ExtractionTests.Run();Console.WriteLine("Extraction OK");
+                AiTasksTests.Run();Console.WriteLine("AI schema, grounding and validation OK");
                 MatchingTests.Run();Console.WriteLine("Matching OK");
                 HotkeysTests.Run();Console.WriteLine("Hotkeys OK");
                 ContactsTests.Run(); Console.WriteLine("Contacts OK");
@@ -94,6 +95,7 @@ namespace WeChatTaskAssistant
             shortcut=0;
             Body.FontAndColor(Home);
             Refresh();
+            ProbeModes(preview);
             Layout(Body,984,645,"Home",preview);
             var guide=GuideDialog();
             var panel=(DockPanel)guide.Win.Content;

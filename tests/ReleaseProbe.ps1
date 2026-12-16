@@ -21,6 +21,9 @@ try{
  $app.MainWindow = $window
  $type.GetMethod('Start',$flags).Invoke($b,@())
  $window.UpdateLayout()
+ if(!$window.Content.FindName('Local') -or !$window.Content.FindName('Codex')){throw 'No mode choice'}
+ $window.Content.FindName('Local').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+ $window.UpdateLayout()
  if($window.Content.FindName('Keycap').Text -ne ([char]0x505C).ToString()+[char]0x7528){throw 'Disabled hotkey mismatch'}
  if($window.Content.FindName('Demo').ActualWidth -lt 20){throw 'No WPF layout'}
  $window.Content.FindName('EmptyHeader').Text

@@ -190,7 +190,8 @@ namespace WeChatTaskAssistant
             int repeats;
             bool fromInbox=found.Any(c=>c.DraftId!=null);
             var plan=Plan(found,demo?new List<Entry>():items,out repeats);
-            var u=Make(demo?"示例提取":plan.Count==0?"这些任务已经在清单里":"核对 "+plan.Count+" 项任务",
+            string label=found.Any(c=>c.Ai)?"Codex 整理  ·  ":"";
+            var u=Make(demo?"示例提取":plan.Count==0?"这些任务已经在清单里":label+"核对 "+plan.Count+" 项任务",
                 demo?"以下为虚构对话，体验结束后不会保存。":
                 plan.Count==0?"已自动跳过 "+repeats+" 项完全重复的待办。原任务和提醒保持不变。"+(fromInbox?"可以在收集箱移除这些草稿。":""):
                 (repeats>0?"已自动跳过 "+repeats+" 项重复任务。":"")+

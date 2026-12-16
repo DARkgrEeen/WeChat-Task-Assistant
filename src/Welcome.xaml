@@ -1,0 +1,64 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#F8F9FC">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel Orientation="Horizontal" Margin="27,21,27,6">
+    <Border Width="31" Height="31" Background="#245DF5" CornerRadius="8">
+      <Viewbox><Canvas Width="35" Height="35">
+        <Path Data="M9,22 L9,11 Q9,8 12,8 H21" Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M12,19 L17,24 L27,12" Stroke="White" StrokeThickness="3.2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      </Canvas></Viewbox>
+    </Border>
+    <TextBlock Margin="10,0,0,0" Text="微信任务助手" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+  </StackPanel>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,10">
+    <Grid VerticalAlignment="Center" MaxWidth="694">
+      <StackPanel Name="Choices">
+        <TextBlock Text="想怎样整理聊天？" HorizontalAlignment="Center" FontSize="27" FontWeight="SemiBold"/>
+        <TextBlock Text="选择本次使用的模式，进入清单后可以切换。" Foreground="#5A6980" HorizontalAlignment="Center" Margin="0,9,0,29"/>
+        <UniformGrid Columns="2" Rows="1">
+          <Button Name="Local" AutomationProperties.Name="本地模式" HorizontalContentAlignment="Stretch" Padding="23,23" Margin="0,0,8,0">
+            <StackPanel>
+              <Border Width="40" Height="40" Background="#F0F3F8" CornerRadius="11" HorizontalAlignment="Left">
+                <Path Width="24" Height="24" Data="M4,4 H20 Q22,4 22,6 V16 Q22,18 20,18 H4 Q2,18 2,16 V6 Q2,4 4,4 M12,18 V21 M8,21 H16 M8,11 L11,14 L16,8" Stroke="#425675" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+              </Border>
+              <TextBlock Text="本地模式" FontSize="19" FontWeight="SemiBold" Margin="0,15,0,7"/>
+              <TextBlock Text="使用本机规则提取待办。无需登录，聊天内容留在这台电脑上。" Foreground="#54647D" LineHeight="23" TextWrapping="Wrap" MinHeight="54"/>
+              <TextBlock Text="直接使用   →" FontWeight="SemiBold" Margin="0,19,0,0" Foreground="#384A63"/>
+            </StackPanel>
+          </Button>
+          <Button Name="Codex" AutomationProperties.Name="Codex 模式" HorizontalContentAlignment="Stretch" Padding="23,23" Margin="8,0,0,0" BorderBrush="#C3D5FF">
+            <StackPanel>
+              <Border Width="40" Height="40" Background="#EBF1FF" CornerRadius="11" HorizontalAlignment="Left">
+                <Path Width="25" Height="25" Fill="#245DF5" Data="M10,3 Q11,12 20,13 Q11,14 10,23 Q9,14 0,13 Q9,12 10,3 M20,0 Q20,5 25,5 Q20,6 20,10 Q19,6 15,5 Q19,5 20,0"/>
+              </Border>
+              <TextBlock Text="Codex 模式" FontSize="19" FontWeight="SemiBold" Margin="0,15,0,7"/>
+              <TextBlock Text="由 AI 结合上下文，合并分段消息、拆分多项任务，判断由谁跟进。" Foreground="#54647D" LineHeight="23" TextWrapping="Wrap" MinHeight="54"/>
+              <TextBlock Text="登录并使用   →" FontWeight="SemiBold" Margin="0,19,0,0" Foreground="#245DF5"/>
+            </StackPanel>
+          </Button>
+        </UniformGrid>
+      </StackPanel>
+      <Border Name="Login" Visibility="Collapsed" Background="White" BorderBrush="#E1E6EE" BorderThickness="1" MaxWidth="524" CornerRadius="10" Padding="26,16">
+        <StackPanel>
+          <TextBlock Text="登录 Codex" FontSize="23" FontWeight="SemiBold"/>
+          <TextBlock Text="使用本机的 ChatGPT 登录，无需填写 API 密钥。" Margin="0,5,0,12" Foreground="#5A6980" TextWrapping="Wrap"/>
+          <Border Background="#F1F5FC" CornerRadius="7" Padding="14,10">
+            <StackPanel>
+              <TextBlock Name="Connection" Text="正在检测这台电脑上的 Codex…" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Name="LoginHelp" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="#5A6980" Margin="0,5,0,0"/>
+            </StackPanel>
+          </Border>
+          <TextBlock Text="Codex 会收到所选文字、称呼、发言方向和当前时间，使用当前账号的额度。截图和已有任务留在本机。默认先预览，再由你确认发送。" Foreground="#475970" Margin="0,11,0,0" FontSize="13" LineHeight="21" TextWrapping="Wrap"/>
+          <CheckBox Name="Auto" VerticalContentAlignment="Center" Margin="0,13,0,0" Cursor="Hand" IsEnabled="False">
+            <TextBlock Text=" 本次运行按快捷键直接发送识别文字，跳过预览" FontSize="13" TextWrapping="Wrap"/>
+          </CheckBox>
+          <Button Name="Connect" Content="确认使用 Codex" Style="{StaticResource Fill}" IsEnabled="False" Padding="14,10" Margin="0,15,0,4"/>
+          <DockPanel LastChildFill="False">
+            <Button Name="Back" DockPanel.Dock="Left" Content="←  返回选择" Padding="5,6" FontSize="13" Style="{StaticResource Plain}"/>
+            <Button Name="Retry" DockPanel.Dock="Right" Content="重新检测" Padding="6,6" FontSize="13" Style="{StaticResource Plain}"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </ScrollViewer>
+  <TextBlock Grid.Row="2" Text="仅在你按下快捷键时提取   ·   两种模式共用本机任务清单" HorizontalAlignment="Center" FontSize="12" Foreground="#697992" Margin="0,6,0,22"/>
+</Grid>

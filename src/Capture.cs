@@ -41,15 +41,15 @@ namespace WeChatTaskAssistant
                 l.LanguageTag.Equals("zh-CN", StringComparison.OrdinalIgnoreCase));
         }
 
-        public static async Task<List<ChatLine>> ReadForegroundAsync()
+        public static async Task<List<ChatLine>> ReadForegroundAsync(bool keepLineBreaks = false)
         {
             // Pin the target before yielding. Never switch to a different window mid-capture.
             var window = GetForegroundWindow();
             using (var screen = await SnapshotAsync(window).ConfigureAwait(false))
-                return await RecognizeAsync(screen).ConfigureAwait(false);
+                return await RecognizeAsync(screen, keepLineBreaks).ConfigureAwait(false);
         }
 
-        public static Task<List<ChatLine>> RecognizeAsync(Bitmap image)
+        public static Task<List<ChatLine>> RecognizeAsync(Bitmap image, bool keepLineBreaks = false)
         {
             if (image == null) throw new ArgumentNullException("image");
             return Task.Run(async () =>
@@ -66,7 +66,7 @@ namespace WeChatTaskAssistant
                         {
                             var result = await engine.RecognizeAsync(input).AsTask().ConfigureAwait(false);
                             var rows = pixels.Messages(result, area, (double)area.Width / input.PixelWidth,
-                                                       (double)area.Height / input.PixelHeight);
+                                                       (double)area.Height / input.PixelHeight, keepLineBreaks);
                             if (rows.Count == 0)
                                 throw new InvalidOperationException("没有识别到聊天文字。请放大聊天字体再试，或手动新建任务。");
                             return rows;
@@ -211,7 +211,8 @@ namespace WeChatTaskAssistant
             private static readonly Regex TimeOnly = new Regex(
                 @"^(?:今天|昨天|前天|星期[一二三四五六日天]|周[一二三四五六日天]|(?:\d{4}年)?\d{1,2}月\d{1,2}日)?(?:上午|下午|晚上|中午|凌晨)?(?:\d{1,2}[:：]\d{2})?$");
 
-            internal List<ChatLine> Messages(OcrResult result, Rectangle area, double scaleX, double scaleY)
+            internal List<ChatLine> Messages(OcrResult result, Rectangle area, double scaleX, double scaleY,
+                                              bool keepLineBreaks)
             {
                 int canvas = CommonColor(area);
                 var rows = new List<Row>();
@@ -262,7 +263,9 @@ namespace WeChatTaskAssistant
                         if (previous.Bubble && previous.Background == row.Background &&
                             Joined(previous.Box, row.Box, row.Background))
                         {
-                            messages[messages.Count - 1].Text += row.Text;
+                            // Keep one source ID per bubble. The AI may use line
+                            // boundaries as hints; local matching joins wrapped text.
+                            messages[messages.Count - 1].Text += (keepLineBreaks ? "\n" : "") + row.Text;
                             previous = row;
                             continue;
                         }

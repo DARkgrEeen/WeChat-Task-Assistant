@@ -23,11 +23,14 @@ namespace WeChatTaskAssistant
             Add(capture,Txt(language,13,ocrReady?Accent:Red),7);
             var rules=Box(u.Content);
             Add(rules,Txt("识别与提醒",15,Ink,true));
-            Add(rules,Txt("本地中文识别和规则分析，不调用云端服务。请核对小字、昵称以及“明天”等相对日期。截图不保存。快速收集只存任务草稿，核对后才会提醒。",13,Muted),7).LineHeight=21;
+            Add(rules,Txt(useCodex?"Codex 模式  ·  仅按快捷键时处理。截图留在本机，所选文字交给 Codex 整理。":"本地模式  ·  本机识别并分析，不调用 Codex。请核对小字、昵称和相对日期。",13,Muted),7).LineHeight=21;
+            var preview=Add(rules,new CheckBox{Content=" 发送给 Codex 前先预览文字",IsChecked=!autoSend,
+                Visibility=useCodex?Visibility.Visible:Visibility.Collapsed},9);
+            preview.ToolTip="取消勾选后，本次运行按快捷键会直接发送本次识别的全部消息。";
             Add(rules,Txt("提取的任务默认提前 15 分钟提醒。仅有日期时当天 9 点提醒，没写日期时次日 9 点提醒，均可修改。关闭主窗口后在托盘运行，退出后暂停提醒。",13,Muted),7).LineHeight=21;
             var move=Box(u.Content);
             Add(move,Txt("换电脑使用",15,Ink,true));
-            Add(move,Txt("复制 WeChatTaskAssistant.exe 即可运行。各台电脑独立保存任务，迁移时只添加本机没有的任务。",13,Muted),6).LineHeight=21;
+            Add(move,Txt("各台电脑独立保存任务。复制程序即可使用本地模式，使用 Codex 需在该电脑上安装并确认登录。迁移时只添加本机没有的任务。",13,Muted),6).LineHeight=21;
             var options=Add(move,new WrapPanel());
             Choice(options,"导出加密文件",()=>Migrate(true));
             Choice(options,"导入任务",()=>Migrate(false));
@@ -35,6 +38,7 @@ namespace WeChatTaskAssistant
             Add(move,Txt("本机任务目录  "+store.Folder,12,Muted),7);
             u.Action("保存设置",()=>{
                 if(!saveShortcut()) return;
+                autoSend=useCodex && preview.IsChecked!=true;
                 Refresh();u.Win.Close();
             },true);
             u.Action("取消",()=>u.Win.Close());

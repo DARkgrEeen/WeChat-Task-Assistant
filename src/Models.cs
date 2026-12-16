@@ -11,6 +11,7 @@ namespace WeChatTaskAssistant
     }
     public class Candidate
     {
+        public bool Ai { get; set; }
         public string DraftId { get; set; }
         public string Project { get; set; }
         public string Change { get; set; }

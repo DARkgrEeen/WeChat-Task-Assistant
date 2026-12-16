@@ -16,7 +16,7 @@ using System.Security.Principal;
 
 [assembly: AssemblyTitle("微信任务助手")]
 [assembly: AssemblyDescription("本地识别与任务跟进")]
-[assembly: AssemblyVersion("2.1.1.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace WeChatTaskAssistant
@@ -35,6 +35,7 @@ namespace WeChatTaskAssistant
             try {
 #if TESTS
                 if(args.Contains("--window-test")) return WindowCaptureProbe.Run();
+                if(args.Contains("--ai-test")) return AiIntegrationTests.Live();
 #endif
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.Resources = Load<ResourceDictionary>("Theme.xaml");
@@ -103,6 +104,7 @@ namespace WeChatTaskAssistant
             Body = Program.Load<Grid>("Home.xaml");
             Home.Content = Body;
             WireInbox();
+            Get<Button>("Mode").Click += (s,e) => { if(analysisRequest!=null)CancelAnalysis();else ChooseMode(); };
             Get<Button>("Add").Click += (s,e) => Edit(null);
             Get<Button>("Guide").Click += (s,e) => Guide();
             Get<Button>("Demo").Click += (s,e) => {
@@ -115,6 +117,12 @@ namespace WeChatTaskAssistant
             Home.Closing += (s,e) => {
                 if (exiting) return;
                 e.Cancel = true;
+                if(choosing) {
+                    CancelLogin();
+                    if(!entered) Home.Dispatcher.BeginInvoke(new Action(Quit));
+                    else ShowBoard();
+                    return;
+                }
                 Home.Hide();
                 if(!hiddenNotice && tray != null) {
                     inboxNotice=false;
@@ -132,8 +140,10 @@ namespace WeChatTaskAssistant
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("微信任务助手  " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3)).Enabled=false;
             menu.Items.Add("打开微信任务助手",null,(s,e)=>Open());
-            menu.Items.Add("新建任务",null,(s,e)=>{if(dialogs==0){Open(); Edit(null);}});
-            menu.Items.Add("使用与设置",null,(s,e)=>{ if(dialogs==0){Open();Settings();} });
+            menu.Items.Add("新建任务",null,(s,e)=>{Open();if(!choosing && !busy && dialogs==0)Edit(null);});
+            menu.Items.Add("使用与设置",null,(s,e)=>{Open();if(!choosing && !busy && dialogs==0)Settings();});
+            menu.Items.Add("切换整理模式",null,(s,e)=>{Open();if(!choosing && !busy && dialogs==0)ChooseMode();});
+            menu.Items.Add("取消本次 AI 整理",null,(s,e)=>CancelAnalysis());
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出微信任务助手",null,(s,e)=>Quit());
             tray = new Forms.NotifyIcon { Text="微信任务助手 · 工作清单", Icon=ico, ContextMenuStrip=menu, Visible=true };
@@ -142,20 +152,20 @@ namespace WeChatTaskAssistant
             hwnd = new WindowInteropHelper(Home).EnsureHandle();
             HwndSource.FromHwnd(hwnd).AddHook(Message);
             ocrReady=Capture.LanguageStatus().Contains("可用");
-            bool ok=StartShortcut();
+            ChooseMode();
             Open();
             pulse.Tick += (s,e)=>Tick();
             pulse.Start();
-            if(!ok) Say("原快捷键被其他程序占用。" + (shortcut==Off ? "请在「使用与设置」中更换快捷键。" : "本次改用 "+labels[shortcut]+"。"));
-            Home.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(Tick));
         }
         IntPtr Message(IntPtr window,int msg,IntPtr wp,IntPtr lp,ref bool handled)
         {
             if (msg==0x312 && registered!=null && registered.Id!=0 && wp.ToInt32()==registered.Id) {
                 handled=true;
-                if (recordExisting!=null) recordExisting();
+                if (choosing) Open();
+                else if (recordExisting!=null) recordExisting();
                 else if(!busy && dialogs==0 && !exiting) Collect();
                 else if(dialogs>0) Open();
+                else if(analysisRequest!=null) ShowAnalysisStatus();
             }
             return IntPtr.Zero;
         }
@@ -165,8 +175,10 @@ namespace WeChatTaskAssistant
             try {
                 var time=DateTime.Now;
                 tray.Text="微信任务助手 · 正在本机识别";
-                var lines=await Capture.ReadForegroundAsync();
-                var found=Extractor.Extract(lines,time);
+                var lines=await Capture.ReadForegroundAsync(useCodex);
+                if(exiting) return;
+                var found=useCodex ? await AnalyzeAsync(lines,time) : Extractor.Extract(lines,time);
+                if(found==null) return;
                 if(exiting) return;
                 if(found.Count==0) {
                     Say("读到了文字，但没能确定待办或跟进事项。没有保存截图或新建任务。\n\n请让任务和上下文同时出现在屏幕上，再按一次快捷键。","没有识别到任务");
@@ -174,9 +186,10 @@ namespace WeChatTaskAssistant
                 }
                 if(quickMode) Queue(found,time);
                 else Review(found,false);
-            } catch(InvalidOperationException e) { if(!exiting) Say(e.Message,"这次未能提取"); }
+            } catch(OperationCanceledException) { }
+              catch(InvalidOperationException e) { if(!exiting) Say(e.Message,"这次未能提取"); }
               catch(Exception) { if(!exiting) Say("这次识别未完成。请确认聊天窗口完整可见，或到「使用与设置」检查中文识别组件。","这次未能提取"); }
-            finally {busy=false; if(!exiting) tray.Text="微信任务助手 · 工作清单";}
+            finally {busy=false; if(!exiting){tray.Text="微信任务助手 · 工作清单";RefreshMode();}}
         }
 
         public void Open()
@@ -188,16 +201,19 @@ namespace WeChatTaskAssistant
             if(Home.WindowState==WindowState.Minimized) Home.WindowState=WindowState.Normal;
             Home.Activate();
         }
-        void Quit()
+        async void Quit()
         {
+            if(exiting)return;
             if(dialogs>0){Open();return;}
             exiting=true;
+            CancelLogin(); CancelAnalysis();
             pulse.Stop(); registered?.Dispose();
+            await CodexClient.FinishAsync();
             Application.Current.Shutdown();
         }
         public void Dispose()
         {
-            exiting=true; pulse.Stop(); registered?.Dispose();
+            exiting=true; CancelLogin(); CancelAnalysis(); pulse.Stop(); registered?.Dispose();
             if(tray!=null){ tray.Visible=false; tray.ContextMenuStrip?.Dispose(); tray.Dispose(); }
             ico?.Dispose();
         }
@@ -214,7 +230,7 @@ namespace WeChatTaskAssistant
         { return data.Where(e=>!e.Inbox && !e.Cancelled && !e.DoneAt.HasValue && e.Remind<=now).OrderBy(e=>e.Remind).ToList(); }
         void Tick()
         {
-            if(exiting || busy || dialogs>0) return;
+            if(exiting || choosing || busy || dialogs>0) return;
             if(Home.IsVisible && (lastDay!=DateTime.Today || nextFlip<=DateTime.Now || lastMinute!=DateTime.Now.Minute)) Refresh();
             lastDay=DateTime.Today;
             var due=Alerts(items,DateTime.Now);

@@ -129,6 +129,7 @@ namespace WeChatTaskAssistant
             }
             var hot=labels[shortcut];
             Get<TextBlock>("Keycap").Text=hot;
+            RefreshMode();
             Get<TextBlock>("QuickLabel").Visibility=hot.Length>9?Visibility.Collapsed:Visibility.Visible;
             Get<TextBlock>("KeyHelp").Text=!ocrReady?"中文识别不可用，查看设置":shortcut==Off?"在设置中启用快捷键":quickMode?"提取后放入收集箱":"提取后立即核对";
             Get<TextBlock>("Title").Text=pages[page];
@@ -154,7 +155,9 @@ namespace WeChatTaskAssistant
                 page==10?"暂无进行中的任务":"暂无"+pages[page]+"的任务";
             Get<TextBlock>("EmptyText").Text=q!=""?"试试其他关键词，或切换到全部待办。":page==0 && !ocrReady?"在「使用与设置」查看中文识别组件的安装说明。":
                 page==0 && items.Any(x=>x.Inbox)?"收集箱还有待核对的草稿。确认后，任务会出现在这里。":
-                page==0 && shortcut!=Off?"在微信里按 "+hot+"，提取你要做和需要跟进的事。\n"+(quickMode?"草稿会放入收集箱，稍后可以集中核对。":"核对后保存，或直接新建一条任务。"):
+                page==0 && shortcut!=Off?"在微信里按 "+hot+"，提取你要做和需要跟进的事。\n"+
+                (useCodex?(autoSend?"识别文字会直接发送给 Codex，可在设置里恢复预览。":"先选择并核对文字，再发送给 Codex 整理。"):
+                quickMode?"草稿会放入收集箱，稍后可以集中核对。":"核对后保存，或直接新建一条任务。"):
                 page==4?"勾选任务后，可以在这里找回。":page==7?"新建任务时填写项目名，或用「批量整理」选择多条任务。":
                 page==8?"开启左下角的「快速收集」，提取后就能继续阅读。":page==9?"临近截止、长期未跟进或缺少提醒的事项会出现在这里。":
                 page==10?"任务按联系人分组，可统一称呼或整理沟通内容。":"可以切换清单，或手动新建任务。";

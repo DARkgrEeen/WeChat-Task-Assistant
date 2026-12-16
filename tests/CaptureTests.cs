@@ -54,8 +54,19 @@ namespace WeChatTaskAssistant
                 string result = string.Join(" | ", rows.Select(r => r.Speaker + " " + r.Text));
                 Console.WriteLine("合成小字识别 " + result);
                 if (!rows.Any(r => r.Mine == false && r.Text.Contains("客户") && r.Text.Contains("明天")) ||
-                    !rows.Any(r => r.Mine == true && r.Text.Contains("准时")) || rows.Count != 2)
+                    !rows.Any(r => r.Mine == true && r.Text.Contains("准时")) || rows.Count != 2 ||
+                    rows.Any(r => r.Text.Contains("\n")))
                     throw new Exception("多行消息重组失败。" + result);
+
+                var structured = Capture.RecognizeAsync(img, keepLineBreaks: true).GetAwaiter().GetResult();
+                if (structured.Count != rows.Count || structured.Where((r, i) =>
+                    r.Mine != rows[i].Mine || r.Speaker != rows[i].Speaker ||
+                    r.Text.Replace("\n", "") != rows[i].Text).Any())
+                    throw new Exception("保留换行不应改动消息边界、发言人或文字。");
+                var parts = structured[0].Text.Split('\n');
+                if (parts.Length != 2 || !parts[0].Contains("客户") || !parts[1].Contains("明天") ||
+                    structured[1].Text.Contains("\n"))
+                    throw new Exception("AI 提取时应保留同一气泡内的两行，并保持单行回复不变。");
             }
         }
 
