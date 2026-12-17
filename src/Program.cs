@@ -16,7 +16,7 @@ using System.Security.Principal;
 
 [assembly: AssemblyTitle("微信任务助手")]
 [assembly: AssemblyDescription("本地识别与任务跟进")]
-[assembly: AssemblyVersion("2.6.0.0")]
+[assembly: AssemblyVersion("2.7.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace WeChatTaskAssistant
@@ -78,6 +78,9 @@ namespace WeChatTaskAssistant
         internal readonly Window Home;
         internal readonly Grid Body;
         readonly Storage store;
+        readonly AttachmentLibrary attachments;
+        string AttachmentDirectory => attachments.DirectoryPath;
+        string DefaultAttachmentDirectory => attachments.DefaultDirectory;
         readonly ReminderMail mail;
         bool editingMail;
         internal List<Entry> items;
@@ -100,6 +103,7 @@ namespace WeChatTaskAssistant
         {
             store = storage;
             items = store.Load();
+            attachments = new AttachmentLibrary(store);
             try{ai=AiOptions.Load(store.Folder);}
             catch(InvalidDataException){aiSettingsDamaged=true;}
             mail = new ReminderMail(store.Folder, message=>{
@@ -255,7 +259,11 @@ namespace WeChatTaskAssistant
         }
         bool Save(List<Entry> next)
         {
-            try {next=Workflow.Tracked(items,next);store.Save(next);}
+            try {
+                next=Workflow.Tracked(items,next);
+                if(AttachmentLibrary.NeedsCopy(items,next)) next=SaveNewAttachments(next);
+                else store.Save(next);
+            }
             catch(Exception ex){Say("没有写入改动。"+ex.Message,"保存失败"); return false;}
             Remember(items);
             items=next;

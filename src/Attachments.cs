@@ -17,8 +17,7 @@ namespace WeChatTaskAssistant
             var files = original?.ToList() ?? new List<string>();
             var button = editor.Action("", null, false, true);
             button.Click += (s,e) => {
-                if (files.Count == 0) PickAttachments(editor.Win, files);
-                else Show(AttachmentDialog(title.Text, files, updated => {
+                Show(AttachmentDialog(title.Text, files, updated => {
                     files.Clear();
                     files.AddRange(updated);
                     return true;
@@ -29,7 +28,7 @@ namespace WeChatTaskAssistant
             void RefreshLabel()
             {
                 button.Content = files.Count == 0 ? "添加附件" : "附件  " + files.Count;
-                button.ToolTip = files.Count == 0 ? "选择本机文件，只保存文件路径" :
+                button.ToolTip = files.Count == 0 ? "添加本机文件，或引用其他任务的附件" :
                     string.Join(Environment.NewLine, files.Select(Path.GetFileName));
             }
             RefreshLabel();
@@ -49,7 +48,7 @@ namespace WeChatTaskAssistant
         Dialog AttachmentDialog(string title, List<string> paths, Func<List<string>,bool> apply, bool draft = false)
         {
             var files = paths?.ToList() ?? new List<string>();
-            var u = Make("任务附件", "只在本机保存文件路径，移除附件不会删除原文件。文件移动后请重新添加。", 540, 590);
+            var u = Make("任务附件", "保存时复制新文件，内容相同可共用。移除附件会保留文件。", 540, 590);
             var header = Add(u.Content, new DockPanel());
             var count = Docked(header, Txt("", 13, Muted), Dock.Right);
             count.Margin = new Thickness(10,0,0,0);
@@ -63,17 +62,24 @@ namespace WeChatTaskAssistant
             }, true).IsDefault = true;
             u.Action("取消", () => u.Win.Close());
             var add = u.Action("添加文件", null, false, true);
+            var reuse = u.Action("引用已有", null, false, true);
             add.Click += (s,e) => {
                 PickAttachments(u.Win, files);
                 Draw();
             };
             add.Foreground = Color(Accent);
+            reuse.Click += (s,e) => {
+                Show(ReuseAttachmentDialog(files));
+                Draw();
+            };
+            reuse.Foreground = Color(Accent);
+            add.Padding = reuse.Padding = new Thickness(9,9,9,9);
             void Draw()
             {
                 count.Text = files.Count + " / " + TaskAttachments.Limit;
-                add.IsEnabled = files.Count < TaskAttachments.Limit;
+                add.IsEnabled = reuse.IsEnabled = files.Count < TaskAttachments.Limit;
                 rows.Children.Clear();
-                if (files.Count == 0) Add(rows, Txt("暂无附件，可点「添加文件」一次选择多个文件。", 13, Muted), 14);
+                if (files.Count == 0) Add(rows, Txt("可从电脑添加文件，或点「引用已有」选择其他任务的附件。", 13, Muted), 14);
                 foreach (var path in files)
                 {
                     var row = Add(Box(rows), new DockPanel());
@@ -84,16 +90,90 @@ namespace WeChatTaskAssistant
                     locate.ToolTip = "在文件资源管理器中选中此文件";
                     remove.Padding = locate.Padding = new Thickness(10,5,10,5);
                     remove.VerticalAlignment = locate.VerticalAlignment = VerticalAlignment.Center;
-                    var detail = new StackPanel { ToolTip = path, Margin = new Thickness(0,0,8,0) };
-                    var name = Path.GetFileName(path);
-                    var file = Add(detail, Txt(name, 14, Ink, true));
-                    var folder = Add(detail, Txt(path.Substring(0, path.Length-name.Length), 12, Muted), 4);
-                    file.TextWrapping = folder.TextWrapping = TextWrapping.NoWrap;
-                    file.TextTrimming = folder.TextTrimming = TextTrimming.CharacterEllipsis;
-                    row.Children.Add(detail);
+                    row.Children.Add(AttachmentDetail(path));
                 }
             }
             Draw();
+            return u;
+        }
+
+        static StackPanel AttachmentDetail(string path)
+        {
+            var detail = new StackPanel { ToolTip = path, Margin = new Thickness(0,0,8,0) };
+            var name = Path.GetFileName(path);
+            var file = Add(detail, Txt(name, 14, Ink, true));
+            var folder = Add(detail, Txt(path.Substring(0, path.Length-name.Length), 12, Muted), 4);
+            file.TextWrapping = folder.TextWrapping = TextWrapping.NoWrap;
+            file.TextTrimming = folder.TextTrimming = TextTrimming.CharacterEllipsis;
+            return detail;
+        }
+
+        // Build the picker only from saved references, including archived tasks.
+        // Neither opening nor filtering the list touches the files on disk.
+        Dialog ReuseAttachmentDialog(List<string> files)
+        {
+            var available = items.SelectMany(e => e.Attachments)
+                .GroupBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .Where(g => !files.Contains(g.Key, StringComparer.OrdinalIgnoreCase))
+                .Select(g => new { Path = g.Key, Count = g.Count() })
+                .OrderByDescending(f => f.Count)
+                .ThenBy(f => Path.GetFileName(f.Path), StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            var u = Make("引用已有附件", "可从其他任务中多选文件，已归档任务的附件也能引用。", 540, 620);
+            var search = Input(u.Content, "搜索文件名或文件夹", "", 200);
+            var rows = Add(u.Content, new StackPanel());
+            var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int remaining = TaskAttachments.Limit - files.Count;
+            var confirm = u.Action("引用所选", () => {
+                files.AddRange(available.Where(f => selected.Contains(f.Path)).Select(f => f.Path));
+                u.Win.Close();
+            }, true);
+            confirm.IsDefault = true;
+            u.Action("取消", () => u.Win.Close());
+            var status = Docked(u.Actions, Txt("", 13, Muted), Dock.Left);
+            var visible = new List<CheckBox>();
+            void UpdateSelection()
+            {
+                confirm.IsEnabled = selected.Count > 0 && selected.Count <= remaining;
+                status.Text = "已选 " + selected.Count + " / " + remaining;
+                foreach (var box in visible) box.IsEnabled = box.IsChecked == true || selected.Count < remaining;
+            }
+            void FilterFiles()
+            {
+                rows.Children.Clear();
+                visible.Clear();
+                var query = search.Text.Trim();
+                var matches = available.Where(f => f.Path.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
+                if (matches.Count == 0)
+                    Add(rows, Txt(available.Count == 0 ? "暂无可引用的附件，可返回选择「添加文件」。" : "没有匹配的附件。", 13, Muted), 14);
+                void Append()
+                {
+                    foreach (var match in matches.Skip(visible.Count).Take(50))
+                    {
+                        var row = new DockPanel { Margin = new Thickness(8,0,0,0) };
+                        Docked(row, Txt(match.Count + " 项任务引用", 12, Muted), Dock.Right);
+                        row.Children.Add(AttachmentDetail(match.Path));
+                        var pick = Add(Box(rows), new CheckBox {
+                            Content = row, IsChecked = selected.Contains(match.Path), Tag = match.Path,
+                            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                            VerticalContentAlignment = VerticalAlignment.Center
+                        });
+                        visible.Add(pick);
+                        pick.Checked += (s,e) => { selected.Add(match.Path); UpdateSelection(); };
+                        pick.Unchecked += (s,e) => { selected.Remove(match.Path); UpdateSelection(); };
+                    }
+                    UpdateSelection();
+                    if (visible.Count < matches.Count)
+                    {
+                        var more = Add(rows, Btn("加载更多附件", null, "Plain"), 6);
+                        more.Click += (s,e) => { rows.Children.Remove(more); Append(); };
+                    }
+                }
+                Append();
+            }
+            search.TextChanged += (s,e) => FilterFiles();
+            FilterFiles();
+            u.Win.ContentRendered += (s,e) => search.Focus();
             return u;
         }
 
@@ -106,7 +186,7 @@ namespace WeChatTaskAssistant
         void PickAttachments(Window owner, List<string> files)
         {
             var picker = new OpenFileDialog {
-                Title = "添加附件（可多选，只保存本机路径）", Filter = "所有文件|*.*",
+                Title = "添加附件（可多选，保存任务时复制到附件文件夹）", Filter = "所有文件|*.*",
                 CheckFileExists = true, Multiselect = true, RestoreDirectory = true,
                 AddExtension = false, DereferenceLinks = false
             };
@@ -134,7 +214,7 @@ namespace WeChatTaskAssistant
             try
             {
                 if (!AvailableAttachment(path)) {
-                    Say("无法访问原文件。若文件已移动或改名，请移除旧链接并重新添加。", "未找到附件");
+                    Say("无法访问附件。若文件已移动或改名，请移除旧链接并重新添加。", "未找到附件");
                     return;
                 }
                 // Select the file via its shell item ID. Never launch its handler

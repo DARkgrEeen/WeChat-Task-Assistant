@@ -34,6 +34,7 @@ namespace WeChatTaskAssistant
                 ReminderMailTests.Run(); Console.WriteLine("Mail scheduling, privacy and suppression OK");
                 Board.FlowTests();Console.WriteLine("Project, history and review decisions OK");
                 StorageTests.Run();Console.WriteLine("Storage OK");
+                AttachmentLibraryTests.Run();Console.WriteLine("Attachment copy, deduplication, migration and rollback OK");
                 TransferTests.Run();Console.WriteLine("Transfer OK");
                 ScreenMatchTests.Run();Console.WriteLine("Window frame alignment and overlay masking OK");
                 Console.WriteLine(Capture.LanguageStatus());CaptureTests.Run();Console.WriteLine("OCR OK");
@@ -131,10 +132,14 @@ namespace WeChatTaskAssistant
             dp.FontAndColor(Home);
             Layout(dp,590,652,"Review",preview);
             if(!Save(demo.Select(c=>Draft(c)).ToList()))throw new Exception("storing");
-            if(!Put(new Entry{Title="整理产品发布会的议程",Person="市场组",Kind="check",
-                Attachments={@"D:\示例资料\发布会议程.docx",@"D:\示例资料\会场示意图.psd"}}))throw new Exception("adding");
+            // Simulate links saved by 2.6 without opening the example paths.
+            items.Add(new Entry{Title="整理产品发布会的议程",Person="市场组",Kind="check",
+                Attachments={@"D:\示例资料\发布会议程.docx",@"D:\示例资料\会场示意图.psd"}});
+            store.Save(items);
+            Refresh();
             Layout(Body,984,645,"Tasks",preview);
             ProbeAttachments(preview);
+            ProbeAttachmentSettings(preview);
             Navigate(2);
             if(Get<StackPanel>("Rows").Children.Count!=1)throw new Exception("filter");
             Get<TextBox>("Query").Text="12345";

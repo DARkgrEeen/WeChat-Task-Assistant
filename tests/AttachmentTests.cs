@@ -8,8 +8,65 @@ namespace WeChatTaskAssistant
 {
     internal partial class Board
     {
+        void ProbeReuseAttachments(bool preview)
+        {
+            const string agenda=@"D:\示例资料\发布会议程.docx", map=@"D:\示例资料\会场示意图.psd",
+                other=@"D:\往期活动\发布会议程.docx", list=@"D:\示例资料\物资清单.xlsx";
+            var previous=items;
+            try{
+                items=new List<Entry>{
+                    new Entry{Title="布置会场",Attachments={agenda,map}},
+                    new Entry{Title="准备物资",Attachments={agenda.ToUpperInvariant(),list}},
+                    new Entry{Title="回顾上次活动",DoneAt=DateTime.Today,Attachments={other}}
+                };
+                var draft=new List<string>();
+                var picker=ReuseAttachmentDialog(draft);
+                var filter=Controls<TextBox>(picker.Content).Single();
+                List<CheckBox> Picks()=>Controls<CheckBox>(picker.Content).ToList();
+                Ensure(Picks().Count==4 && Controls<TextBlock>(picker.Content).Any(t=>t.Text=="2 项任务引用"),
+                    "one row per path, with saved reference count");
+                Ensure(!Buttons(picker.Actions).Single(b=>Equals(b.Content,"引用所选")).IsEnabled,"empty picker");
+                filter.Text="发布会议程";
+                Ensure(Picks().Count==2,"same name in distinct directories");
+                Picks().Single(b=>Equals(b.Tag,agenda)).IsChecked=true;
+                filter.Text=".PSD";
+                Picks().Single().IsChecked=true;
+                filter.Clear();
+                Ensure(Picks().Count(b=>b.IsChecked==true)==2 && draft.Count==0,"selection persists across searches");
+                var panel=(DockPanel)picker.Win.Content;
+                panel.FontAndColor(Home);
+                Layout(panel,524,544,"ReuseAttachments",preview);
+                Layout(panel,398,390,"ReuseAttachmentsCompact",preview);
+                Press(picker.Actions,"引用所选");
+                Ensure(draft.Count==2 && draft.Contains(agenda) && draft.Contains(map),"multi-select reuse");
+                items.Add(new Entry{Title="核对发布安排",Attachments=draft});
+                var another=new List<string>();
+                picker=ReuseAttachmentDialog(another);
+                Ensure(Controls<TextBlock>(picker.Content).Any(t=>t.Text=="3 项任务引用"),"updated shared count");
+                Picks().Single(b=>Equals(b.Tag,agenda)).IsChecked=true;
+                Press(picker.Actions,"引用所选");
+                Ensure(another.Single()==agenda && draft.Count==2,"same file available to successive tasks");
+
+                picker=ReuseAttachmentDialog(draft);
+                Ensure(Picks().Count==2,"do not offer already attached paths");
+                Controls<TextBox>(picker.Content).Single().Text="往期活动";
+                Picks().Single().IsChecked=true;
+                Press(picker.Actions,"取消");
+                Ensure(draft.Count==2 && !draft.Contains(other),"cancel preserves prior selection");
+                var almostFull=Enumerable.Range(0,TaskAttachments.Limit-1).Select(i=>@"D:\资料\"+i+".txt").ToList();
+                picker=ReuseAttachmentDialog(almostFull);
+                Picks().Single(b=>Equals(b.Tag,other)).IsChecked=true;
+                Ensure(Picks().Count(b=>b.IsEnabled)==1,"remaining attachment capacity");
+                Press(picker.Actions,"引用所选");
+                Ensure(almostFull.Count==TaskAttachments.Limit && almostFull.Contains(other),"reuse archived attachment");
+                Ensure(items[0].Attachments.SequenceEqual(new[]{agenda,map}) && items[2].Attachments.Single()==other,
+                    "reusing files never edits original tasks");
+            }finally{items=previous;}
+        }
+
         void ProbeAttachments(bool preview)
         {
+            ProbeReuseAttachments(preview);
             var original=items.Single(x=>x.Attachments.Count==2);
             var paths=original.Attachments;
             var search=Get<TextBox>("Query");
@@ -53,7 +110,8 @@ namespace WeChatTaskAssistant
                 "both kinds of merge preserve distinct local paths");
             incoming.Attachments=Enumerable.Range(0,TaskAttachments.Limit).Select(i=>@"D:\资料\"+i+".txt").ToList();
             var full=AttachmentDialog(incoming.Title,incoming.Attachments,x=>true);
-            Ensure(!Buttons(full.Actions).Single(b=>Equals(b.Content,"添加文件")).IsEnabled,"attachment limit");
+            Ensure(!Buttons(full.Actions).Single(b=>Equals(b.Content,"添加文件")).IsEnabled &&
+                   !Buttons(full.Actions).Single(b=>Equals(b.Content,"引用已有")).IsEnabled,"attachment limit");
             full.Win.Close();
             bool refused=false;
             try{Workflow.Combine(source,ids,original);}catch(FormatException){refused=true;}

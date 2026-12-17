@@ -22,7 +22,7 @@ namespace WeChatTaskAssistant
             ocrReady=language.Contains("可用");
             Add(capture,Txt(language,13,ocrReady?Accent:Red),7);
             var rules=Box(u.Content);
-            Add(rules,Txt("识别与提醒",15,Ink,true));
+            Add(rules,Txt("识别、提醒与附件",15,Ink,true));
             Add(rules,Txt(useCodex?"Codex 模式  ·  截图和文件留在本机。下方预览设置只影响微信快捷键，文件文字每次发送前都需确认。":"本地模式  ·  本机识别并分析，不调用 Codex。可在清单左侧选择「从文件提取」，也可拖入文件。",13,Muted),7).LineHeight=21;
             var preview=Add(rules,new CheckBox{Content=" 发送给 Codex 前先预览文字",IsChecked=!autoSend,
                 Visibility=useCodex?Visibility.Visible:Visibility.Collapsed},9);
@@ -30,6 +30,7 @@ namespace WeChatTaskAssistant
             AddAiSettings(rules);
             Add(rules,Txt("提取的任务默认提前 15 分钟提醒。仅有日期时当天 9 点提醒，没写日期时次日 9 点提醒，均可修改。关闭主窗口后在托盘运行，退出后暂停提醒。",13,Muted),7).LineHeight=21;
             AddMailSettings(rules);
+            AddAttachmentSettings(rules);
             var move=Box(u.Content);
             Add(move,Txt("换电脑使用",15,Ink,true));
             Add(move,Txt("各台电脑独立保存任务。复制程序即可使用本地模式，使用 Codex 需在该电脑上安装并确认登录。迁移时只添加本机没有的任务。",13,Muted),6).LineHeight=21;

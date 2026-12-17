@@ -58,7 +58,7 @@ internal static class ReleaseProbe
                 }
                 if(w.ShowActivated || w.ShowInTaskbar || w.Opacity!=0)
                     throw new Exception("Import probe window style mismatch");
-                if(w.Title.Contains("读取文件"))return;
+                if(w.Title.Contains("读取文件") || w.Title.Contains("正在保存附件"))return;
                 if(!preview && w.Title.Contains("从文件提取任务")) {
                     var editor=Controls<TextBox>(w).Single();
                     if(!editor.Text.StartsWith(part) || !editor.Text.Contains("演示材料"))
@@ -93,10 +93,43 @@ internal static class ReleaseProbe
             var items=(System.Collections.ICollection)type.GetField("items",Flags).GetValue(board);
             if(!preview || !review || !button.IsEnabled || items.Count!=0 || Directory.GetFileSystemEntries(folder).Length!=2)
                 throw new Exception("File preview, review or discard failed");
+            CheckAttachmentCopies(board,folder,path);
+            if(failure!=null)throw failure;
         } finally {
             timer.Stop();
             app.Resources[typeof(Window)]=original;
             File.Delete(path);
+        }
+    }
+
+    static void CheckAttachmentCopies(object board,string folder,string source)
+    {
+        var type=board.GetType();
+        var entry=type.Assembly.GetType("WeChatTaskAssistant.Entry");
+        var links=entry.GetProperty("Attachments");
+        string library=Path.Combine(folder,"附件");
+        string expected=Path.Combine(library,Path.GetFileName(source));
+        try {
+            // First import a file, then reuse its saved path via a second task.
+            foreach(string path in new[]{source,expected}){
+                var task=Activator.CreateInstance(entry);
+                entry.GetProperty("Title").SetValue(task,path==source?"整理会议纪要":"核对会议纪要");
+                ((List<string>)links.GetValue(task)).Add(path);
+                if(!(bool)type.GetMethod("Put",Flags).Invoke(board,new[]{task}))
+                    throw new Exception("Portable attachment save failed");
+            }
+            var store=type.GetField("store",Flags).GetValue(board);
+            var saved=(System.Collections.IList)store.GetType().GetMethod("Load").Invoke(store,null);
+            if(saved.Count!=2 || Directory.GetFiles(library).Length!=1 ||
+               !File.ReadAllBytes(source).SequenceEqual(File.ReadAllBytes(expected)) ||
+               saved.Cast<object>().Any(t=>((List<string>)links.GetValue(t)).Single()!=expected))
+                throw new Exception("Portable attachments did not share one copy");
+            Console.WriteLine("Portable attachment save and repeated reference OK");
+        } finally {
+            File.Delete(expected);
+            if(Directory.Exists(library))Directory.Delete(library,false);
+            File.Delete(Path.Combine(folder,"tasks.dat"));
+            File.Delete(Path.Combine(folder,"tasks.bak"));
         }
     }
 
