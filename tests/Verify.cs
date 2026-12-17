@@ -131,8 +131,10 @@ namespace WeChatTaskAssistant
             dp.FontAndColor(Home);
             Layout(dp,590,652,"Review",preview);
             if(!Save(demo.Select(c=>Draft(c)).ToList()))throw new Exception("storing");
-            if(!Put(new Entry{Title="整理产品发布会的议程",Person="市场组",Kind="check"}))throw new Exception("adding");
+            if(!Put(new Entry{Title="整理产品发布会的议程",Person="市场组",Kind="check",
+                Attachments={@"D:\示例资料\发布会议程.docx",@"D:\示例资料\会场示意图.psd"}}))throw new Exception("adding");
             Layout(Body,984,645,"Tasks",preview);
+            ProbeAttachments(preview);
             Navigate(2);
             if(Get<StackPanel>("Rows").Children.Count!=1)throw new Exception("filter");
             Get<TextBox>("Query").Text="12345";
@@ -146,6 +148,7 @@ namespace WeChatTaskAssistant
             var ep=(DockPanel)edit.Win.Content;
             ep.FontAndColor(Home);
             Layout(ep,508,725,"Edit",preview);
+            Layout(ep,462,455,"EditCompact",preview);
             ProbeProjects(preview);
             ProbeInbox(preview);
             if(!preview){

@@ -93,7 +93,8 @@ namespace WeChatTaskAssistant
         {
             var q=Get<TextBox>("Query").Text.Trim();
             var list=items.Where(x=>Filter(x,page)&&
-                (x.Title+" "+x.Person+" "+x.Project).IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0);
+                ((x.Title+" "+x.Person+" "+x.Project).IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0 ||
+                 x.Attachments.Any(path=>System.IO.Path.GetFileName(path).IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0)));
             if(page==8)return list.OrderBy(x=>x.Created).ToList();
             return (page==4?list.OrderByDescending(x=>x.DoneAt):list.OrderBy(Deadline).ThenByDescending(x=>x.Created)).ToList();
         }
@@ -214,6 +215,18 @@ namespace WeChatTaskAssistant
                 follow.VerticalAlignment=VerticalAlignment.Center;follow.FontSize=13;
                 follow.Padding=new Thickness(10,5,10,5);follow.Margin=new Thickness(9,0,5,0);
                 follow.Foreground=Color(Accent);follow.ToolTip=FollowHistory(x);
+            }
+            if(!organizing && x.Attachments.Count>0){
+                var files=Docked(row,Btn("",()=>ManageAttachments(x),"Plain"),Dock.Right);
+                files.VerticalAlignment=VerticalAlignment.Center;
+                files.Padding=new Thickness(7,6,7,6);
+                files.Margin=new Thickness(4,0,0,0);
+                var label=new StackPanel{Orientation=Orientation.Horizontal};
+                Add(label,Icon("\uE723",Accent,15),0,4);
+                Add(label,Txt(x.Attachments.Count.ToString(),12,Accent,true));
+                files.Content=label;
+                files.ToolTip="管理附件\n"+string.Join("\n",x.Attachments.Select(System.IO.Path.GetFileName));
+                System.Windows.Automation.AutomationProperties.SetName(files,"管理附件，共 "+x.Attachments.Count+" 个");
             }
             var edit=Btn("",()=>{if(!organizing)Edit(x);else {select.IsChecked=select.IsChecked!=true;Toggle(x,select.IsChecked==true);}},"Plain");
             edit.Padding=new Thickness(6,4,6,4);

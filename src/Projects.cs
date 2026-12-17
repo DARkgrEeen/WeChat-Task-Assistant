@@ -83,7 +83,7 @@ namespace WeChatTaskAssistant
         {
             var chosen=items.Where(x=>selected.Contains(x.Id)).ToList();
             if(chosen.Count<2)return;
-            var u=Make("将 "+chosen.Count+" 项合为一条","选择保留的任务。其余任务会从清单移除，只合并历史记录。合并后仅保留主任务的联系人、项目、状态、期限和提醒。",525);
+            var u=Make("将 "+chosen.Count+" 项合为一条","选择保留的主任务。其余任务会从清单移除，历史记录和附件并入主任务。联系人、项目、状态、期限和提醒沿用主任务。",525);
             var picks=new List<RadioButton>();
             foreach(var x in chosen){
                 var box=Box(u.Content,7);
@@ -95,7 +95,9 @@ namespace WeChatTaskAssistant
             Add(u.Content,Txt("本次运行中可撤销合并。若每项都要独立跟进，请使用「归入项目」。",13,Secondary),12);
             var apply=u.Action("确认合并",()=>{
                 var primary=(Entry)picks.Single(x=>x.IsChecked==true).Tag;
-                if(Save(Workflow.Combine(items,selected,primary))){u.Win.Close();FinishChoice(primary.DoneAt.HasValue?4:0);}
+                try{
+                    if(Save(Workflow.Combine(items,selected,primary))){u.Win.Close();FinishChoice(primary.DoneAt.HasValue?4:0);}
+                }catch(FormatException ex){Say(ex.Message,"未合并任务");}
             },true);
             apply.IsEnabled=false;
             foreach(var pick in picks)pick.Checked+=(s,e)=>apply.IsEnabled=true;

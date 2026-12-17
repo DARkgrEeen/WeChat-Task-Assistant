@@ -69,7 +69,7 @@ namespace WeChatTaskAssistant
                         Add(card,Txt(c.Person+"    ·    截止 "+When(c.Due),13,Muted),6);
                         if(c.Kind=="follow")practice=Draft(c);
                     }
-                    Tip("真实提取时可点「修改」纠正识别结果。确认保存后才开始提醒。现在试着跟进小张的附件。");
+                    Tip("提取后点「修改」可纠正识别结果，也可添加本机附件。确认保存后才开始提醒。现在试着跟进小张的附件。");
                     action="练习跟进";
                 }else if(step==2){
                     Explain("已催过一次，还要再提醒吗？","假设你刚刚问过小张，附件还没收到。选一个时间再跟进。");

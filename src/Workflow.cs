@@ -86,6 +86,15 @@ namespace WeChatTaskAssistant
             }).ToList();
         }
 
+        static void MergeAttachments(Entry target,Entry source)
+        {
+            foreach(var path in source.Attachments){
+                if(target.Attachments.Contains(path,StringComparer.OrdinalIgnoreCase))continue;
+                if(target.Attachments.Count>=TaskAttachments.Limit)
+                    throw new FormatException("合并后附件将超过 "+TaskAttachments.Limit+" 个。请移除部分附件或保留为独立任务。");
+                target.Attachments.Add(path);
+            }
+        }
         // Only used for a user-confirmed manual merge. Preserve the primary
         // task's fields and fold the remaining events into its bounded timeline.
         public static List<Entry> Combine(List<Entry> items,HashSet<string> ids,Entry primary)
@@ -93,7 +102,10 @@ namespace WeChatTaskAssistant
             if(!ids.Contains(primary.Id)||ids.Count<2)throw new ArgumentException("请至少选中两项任务。");
             var others=items.Where(x=>ids.Contains(x.Id)&&x.Id!=primary.Id).ToList();
             var keep=primary.Copy();
-            foreach(var task in others)if(task.History!=null)keep.History.AddRange(task.History);
+            foreach(var task in others){
+                MergeAttachments(keep,task);
+                if(task.History!=null)keep.History.AddRange(task.History);
+            }
             keep.History=keep.History.OrderByDescending(x=>x.At).Take(59).Reverse().ToList();
             Note(keep,"合入 "+others.Count+" 项任务  ·  "+string.Join("、",others.Select(x=>x.Title)));
             return items.Where(x=>!ids.Contains(x.Id)).Concat(new[]{keep}).ToList();
@@ -105,6 +117,7 @@ namespace WeChatTaskAssistant
         public static Entry Update(Entry old,Entry incoming,string action,DateTime now)
         {
             var e=old.Copy();
+            MergeAttachments(e,incoming);
             if(action=="complete"||action=="cancel") {
                 e.DoneAt=now; e.Cancelled=action=="cancel"; e.Remind=null;
                 return e;

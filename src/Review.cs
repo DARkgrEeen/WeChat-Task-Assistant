@@ -68,7 +68,11 @@ namespace WeChatTaskAssistant
             }
             foreach(var p in plan.Where(p=>p.Action==Resolution.New)){
                 var probe=Workflow.AsCandidate(p.Task);
-                if(next.Any(x=>Matching.Exact(x,probe)))continue;
+                if(next.Any(x=>Matching.Exact(x,probe))){
+                    if(p.Task.Attachments.Count>0)
+                        throw new FormatException("带附件的「"+p.Task.Title+"」与其他任务重复，请合入原任务或修改标题。");
+                    continue;
+                }
                 next.Add(p.Task);
             }
             var accepted = new HashSet<string>(plan.Where(p=>p.Action!=Resolution.Skip && p.Input.DraftId!=null)
@@ -107,7 +111,8 @@ namespace WeChatTaskAssistant
         }
         static string Meta(Entry x)
         {
-            return String.Join("  ·  ",new[]{Kind(x.Kind),x.Project,x.Person,When(x.Due)}.Where(t=>!string.IsNullOrWhiteSpace(t)));
+            return String.Join("  ·  ",new[]{Kind(x.Kind),x.Project,x.Person,When(x.Due),
+                x.Attachments.Count>0?x.Attachments.Count+" 个附件":null}.Where(t=>!string.IsNullOrWhiteSpace(t)));
         }
 
         void ReviewCard(Dialog u,ReviewItem model,bool demo)

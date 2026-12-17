@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-// Keep the XML data contract stable for encrypted v1 and v2 lists.
+// Keep the XML data contract stable for encrypted v1-v3 lists.
 [assembly: ContractNamespace("http://schemas.datacontract.org/2004/07/Shishi", ClrNamespace="WeChatTaskAssistant")]
 namespace WeChatTaskAssistant
 {
@@ -15,9 +15,10 @@ namespace WeChatTaskAssistant
     // never enter the serializer, even when a write fails.
     public sealed class Storage
     {
-        // App 2.1 writes data schema 3. A new DPAPI purpose for each schema
+        // Schema 4 adds local attachment paths. A new DPAPI purpose for each schema
         // prevents older builds from silently discarding fields on save.
         private static readonly byte[][] Purposes = {
+            Encoding.UTF8.GetBytes("WeChatTaskAssistant.Tasks.v4"),
             Encoding.UTF8.GetBytes("WeChatTaskAssistant.Tasks.v3"),
             Encoding.UTF8.GetBytes("Shishi.Tasks.v2"),
             Encoding.UTF8.GetBytes("Shishi.Tasks.v1")
@@ -84,8 +85,12 @@ namespace WeChatTaskAssistant
             var history = item.History;
             if (history != null && history.Any(n => n == null || n.Text == null || n.Text.Length > 500))
                 throw new InvalidDataException("进展记录不完整或超过 500 个字符。");
-            if (history != null && history.Count <= 60 && change == item.InboxChange) return item;
-            // Older records have no History. Keep older snapshots in memory
+            var files = item.Attachments;
+            if (files != null && (files.Count > TaskAttachments.Limit || files.Any(path => !TaskAttachments.IsLocalPath(path)) ||
+                                  files.Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count))
+                throw new InvalidDataException("任务附件路径无效、重复或超过 " + TaskAttachments.Limit + " 个。");
+            if (files != null && history != null && history.Count <= 60 && change == item.InboxChange) return item;
+            // Older records may lack History or Attachments. Keep older snapshots in memory
             // untouched when limiting the on-disk copy to the latest 60 notes.
             var copy = item.Copy();
             copy.InboxChange = change;

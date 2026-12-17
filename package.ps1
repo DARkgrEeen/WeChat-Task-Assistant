@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-# Run .\package.ps1 or pin the release with .\package.ps1 -ExpectedVersion 2.5.0.0
+# Run .\package.ps1 or pin the release with .\package.ps1 -ExpectedVersion 2.6.0.0
 [CmdletBinding()]
 param([version]$ExpectedVersion)
 
@@ -89,5 +89,8 @@ try {
         if ($hash -cne $expectedHash) { throw "ZIP verification failed for $path." }
         Write-Output "SHA256  $hash  $path"
     }
+    $checksum = $expectedHash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($releasePath) + "`n"
+    [IO.File]::WriteAllText("$releasePath.sha256", $checksum, [Text.Encoding]::ASCII)
+    if ([IO.File]::ReadAllText("$releasePath.sha256") -cne $checksum) { throw 'Checksum file verification failed.' }
     Write-Output "Verified WeChatTaskAssistant $version"
 } finally { Pop-Location }

@@ -57,9 +57,9 @@
     <Border Grid.Row="1" Margin="0,18,0,0" BorderBrush="#E6E9EE" BorderThickness="0,0,0,1" Padding="0,0,0,12">
       <DockPanel>
         <Grid DockPanel.Dock="Right" Width="178">
-          <TextBox Name="Query" FontSize="13" Padding="28,6,5,6" MinHeight="32" ToolTip="搜索任务、项目或联系人  Ctrl+F" MaxLength="100"/>
+          <TextBox Name="Query" FontSize="13" Padding="28,6,5,6" MinHeight="32" ToolTip="搜索任务、项目、联系人或附件名  Ctrl+F" MaxLength="100"/>
           <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#758197"/>
-          <TextBlock Foreground="#748198" IsHitTestVisible="False" Name="Placeholder" Text="搜索任务或联系人" FontSize="12" VerticalAlignment="Center" Margin="30,0,0,0"/>
+          <TextBlock Foreground="#748198" IsHitTestVisible="False" Name="Placeholder" Text="搜索任务或附件" FontSize="12" VerticalAlignment="Center" Margin="30,0,0,0"/>
         </Grid>
         <StackPanel Name="Summary" Orientation="Horizontal" Margin="-6,0,0,0" VerticalAlignment="Center"/>
       </DockPanel>

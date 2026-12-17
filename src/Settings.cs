@@ -57,7 +57,7 @@ namespace WeChatTaskAssistant
         {
             if(export && items.Count==0){Say("保存第一条任务后，即可导出迁移文件。");return;}
             var u=Make(export?"导出加密文件":"导入任务",
-              export?"请设定至少 8 个字符的口令。换电脑时需要它，忘记后无法找回。":"输入导出时使用的口令。已有任务保持不变。",455);
+              export?"迁移文件不含附件和本机路径。请设定至少 8 个字符的口令，忘记后无法找回。":"输入导出时使用的口令。已有任务保持不变。",455);
             var pass=Add(u.Content,new PasswordBox{Padding=new Thickness(8),MaxLength=512},4);
             var confirmation=new PasswordBox{Padding=new Thickness(8),MaxLength=512};
             if(export){Add(u.Content,Txt("再次输入口令",13,Muted),12);Add(u.Content,confirmation,4);}

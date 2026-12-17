@@ -185,9 +185,11 @@ namespace WeChatTaskAssistant
             kind.SelectionChanged+=(s,e)=>showFollow();
             if(state!=null)state.SelectionChanged+=(s,e)=>showFollow();
             showFollow();
+            var files=AttachmentField(u,title,entry.Attachments);
             u.Action("保存",()=>{
                 try{
                     var copy=entry.Copy();copy.Title=title.Text.Trim();copy.Person=person.Text.Trim();
+                    copy.Attachments=files.ToList();
                     if(copy.Title.Length==0)throw new FormatException("请填写任务。");
                     copy.Kind=kind.SelectedIndex==0?"todo":kind.SelectedIndex==1?"follow":"check";
                     copy.Project=ProjectName(project.Text);

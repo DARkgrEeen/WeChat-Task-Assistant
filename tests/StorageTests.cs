@@ -34,7 +34,7 @@ namespace WeChatTaskAssistant
                    item.Kind == "follow" && item.Due == item.Created.AddDays(1) &&
                    item.Remind == item.Created.AddMinutes(10) && item.DoneAt == null &&
                    item.LastFollow == null && item.FollowCount == 0 && !item.Inbox && item.InboxChange == "" &&
-                   !item.Cancelled && item.History.Count == 0 && string.IsNullOrEmpty(item.Project),
+                   !item.Cancelled && item.History.Count == 0 && item.Attachments.Count == 0 && string.IsNullOrEmpty(item.Project),
                    "legacy fields and defaults");
             Expect(File.ReadAllBytes(file).SequenceEqual(original) && !File.Exists(backup), "read-only upgrade");
             item.Project = "试点项目";
@@ -86,7 +86,8 @@ namespace WeChatTaskAssistant
             var old = entries.Single();
             Expect(old.Id == "fixture-v2" && old.Project == "项目乙" && old.History.Single().Text == "等待确认" &&
                    old.Cancelled && old.DoneAt == old.Created.AddHours(2) && old.LastFollow == null &&
-                   !old.Inbox && old.InboxChange == "" && old.FollowCount == 0 && File.ReadAllBytes(file).SequenceEqual(bytes),
+                   !old.Inbox && old.InboxChange == "" && old.FollowCount == 0 && old.Attachments.Count == 0 &&
+                   File.ReadAllBytes(file).SequenceEqual(bytes),
                    "read v2 without rewriting, no inferred follow-ups");
             var when = new DateTime(2026, 12, 17, 9, 35, 0, DateTimeKind.Local);
             entries.Add(new Entry { Title = "确认会议日期", Kind = "follow", FollowCount = 4, LastFollow = when });
@@ -109,7 +110,7 @@ namespace WeChatTaskAssistant
             bool blocked = false;
             try { ProtectedData.Unprotect(protectedData, purpose, DataProtectionScope.CurrentUser); }
             catch (CryptographicException) { blocked = true; }
-            Expect(blocked, "v2 cannot read or overwrite schema 3");
+            Expect(blocked, "v2 cannot read or overwrite the current schema");
             result[2].InboxChange = "extra text";
             bool rejected = false;
             try { storage.Save(result); } catch (InvalidDataException) { rejected = true; }
@@ -119,6 +120,69 @@ namespace WeChatTaskAssistant
             bool refused = false;
             try { storage.Save(result); } catch (InvalidDataException) { refused = true; }
             Expect(refused && File.ReadAllBytes(file).SequenceEqual(protectedData), "negative count leaves current data intact");
+            File.Delete(file);
+            File.Delete(backup);
+        }
+
+        private static void LegacyV3AndAttachments(string dir)
+        {
+            const string xml = "<ArrayOfEntry xmlns=\"http://schemas.datacontract.org/2004/07/Shishi\" " +
+                "xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"><Entry><Cancelled>false</Cancelled>" +
+                "<Created>2026-12-16T10:00:00</Created><DoneAt i:nil=\"true\"/><Due i:nil=\"true\"/>" +
+                "<FollowCount>2</FollowCount><History><ProgressNote><At>2026-12-16T11:00:00</At>" +
+                "<Text>补充附件</Text></ProgressNote></History><Id>fixture-v3</Id><Inbox>false</Inbox>" +
+                "<InboxChange/><Kind>follow</Kind><LastFollow>2026-12-16T12:00:00</LastFollow>" +
+                "<Person>小李</Person><Project>示例项目</Project><Remind i:nil=\"true\"/>" +
+                "<Title>确认版式</Title></Entry></ArrayOfEntry>";
+            var purpose = Encoding.UTF8.GetBytes("WeChatTaskAssistant.Tasks.v3");
+            var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(xml), purpose, DataProtectionScope.CurrentUser);
+            string file = Path.Combine(dir, "tasks.dat"), backup = Path.Combine(dir, "tasks.bak");
+            File.WriteAllBytes(file, bytes);
+            var storage = new Storage(dir);
+            var entries = storage.Load();
+            var task = entries.Single();
+            Expect(task.Id == "fixture-v3" && task.Attachments.Count == 0 && task.FollowCount == 2 &&
+                   task.LastFollow == task.Created.AddHours(2) && task.History.Single().Text == "补充附件" &&
+                   File.ReadAllBytes(file).SequenceEqual(bytes) && !File.Exists(backup), "v3 opens read-only");
+            foreach (string invalid in new[] { null, "", "report.pdf", @"C:report.pdf", @"C:\", @"C:\dir\",
+                @"\\server\dir\file", @"\\?\C:\file", @"\\.\PhysicalDrive0", "https://example.invalid/report",
+                @"C:\dir\..\file", @"C:\file:stream", @"C:\a*file", @"C:\nul.txt", @"R:\COM1\file",
+                @"C:\Lpt² .pdf", @"C:\file.", "C:\\file ", @"R:\a\\file", @"R:\one/two" })
+                Expect(!TaskAttachments.IsLocalPath(invalid), "invalid attachment path rejected");
+
+            // These files need not exist. Missing references must survive restarts.
+            const string sample = @"R:\示例\fixture-local version 1.psd";
+            task.Attachments.Add(sample);
+            var draft = task.Copy();
+            draft.Attachments.Clear();
+            Expect(task.Attachments.Single() == sample, "attachment edits isolated on copy");
+            for (int i = 1; i < TaskAttachments.Limit; ++i) task.Attachments.Add(@"r:\示例\" + i + ".pdf");
+            storage.Save(entries);
+            var saved = File.ReadAllBytes(file);
+            Expect(File.ReadAllBytes(backup).SequenceEqual(bytes) && !Encoding.UTF8.GetString(saved).Contains("fixture-local"),
+                   "encrypted attachment references and original v3 backup");
+            bool blocked = false;
+            try { ProtectedData.Unprotect(saved, purpose, DataProtectionScope.CurrentUser); }
+            catch (CryptographicException) { blocked = true; }
+            Expect(blocked, "v3 cannot silently drop attachments");
+            var loaded = storage.Load().Single();
+            Expect(loaded.Attachments.SequenceEqual(task.Attachments) && loaded.History.Single().Text == "补充附件" &&
+                   loaded.LastFollow == task.LastFollow && loaded.Project == task.Project, "v4 round trip");
+            void RejectFiles(string reason)
+            {
+                bool refused = false;
+                try { storage.Save(entries); } catch (InvalidDataException) { refused = true; }
+                Expect(refused && File.ReadAllBytes(file).SequenceEqual(saved), reason);
+            }
+            task.Attachments.Add(@"R:\other.pdf");
+            RejectFiles("too many attachments");
+            task.Attachments = new List<string> { sample, sample.ToUpperInvariant() };
+            RejectFiles("duplicate attachment");
+            task.Attachments = new List<string> { @"\\server\share\file" };
+            RejectFiles("network attachment");
+            task.Attachments.Clear();
+            storage.Save(entries);
+            Expect(storage.Load().Single().Attachments.Count == 0, "attachment removal persisted");
             File.Delete(file);
             File.Delete(backup);
         }
@@ -165,6 +229,7 @@ namespace WeChatTaskAssistant
             {
                 Legacy(dir);
                 LegacyV2(dir);
+                LegacyV3AndAttachments(dir);
                 var store = new Storage(dir);
                 var data = Path.Combine(dir, "tasks.dat");
                 var backup = Path.Combine(dir, "tasks.bak");

@@ -31,7 +31,8 @@ namespace WeChatTaskAssistant
                    old.Kind == "follow" && old.Remind == old.Created.AddMinutes(10) &&
                    old.Due == old.Created.AddDays(1) && !old.Cancelled && old.DoneAt == null &&
                    old.LastFollow == null && old.FollowCount == 0 && !old.Inbox && old.InboxChange == "" &&
-                   old.History.Count == 0 && string.IsNullOrEmpty(old.Project), "import original v1 export");
+                   old.Attachments.Count == 0 && old.History.Count == 0 && string.IsNullOrEmpty(old.Project),
+                   "import original v1 export");
             // A synthetic cancelled task with one progress note, exported by the 2.0 EXE.
             const string sampleV2 = "U0hJU0hJMDIySamGbL+10jJinbDABi1US///oRTj2MitK4k5UeVM7KWLmdH01ex1rtzeMW+x5XyJ3PwCkCHWRrYJDq" +
                 "48fPuMQe0X62TiF0VLD0dQZrenFcmsT2xP+0hUbfRxuf7JdlAh5xPDSVRCGQ06i+rQIEkRVydqgIw94QU8wD6Bd1W4nxv" +
@@ -45,7 +46,8 @@ namespace WeChatTaskAssistant
             var previous = Transfer.Import(path, "legacy-test-password").Single();
             Expect(previous.Id == "fixture-v2" && previous.Project == "项目乙" && previous.Cancelled &&
                     previous.History.Single().Text == "等待确认" && previous.DoneAt == previous.Created.AddHours(2) &&
-                    previous.LastFollow == null && previous.FollowCount == 0 && !previous.Inbox && previous.InboxChange == "",
+                    previous.LastFollow == null && previous.FollowCount == 0 && !previous.Inbox && previous.InboxChange == "" &&
+                    previous.Attachments.Count == 0,
                     "import original v2 export, no automatic follow-ups");
             File.Delete(path);
         }
@@ -65,6 +67,7 @@ namespace WeChatTaskAssistant
                 new Entry { Title = "待核对", Kind = "check", Person = "", Inbox = true }
             };
             items[0].Project = "市场拓展";
+            items[0].Attachments.Add(@"R:\示例\fixture-local version 1.psd");
             items[0].InboxChange = "complete";
             foreach (var change in new[] { "complete", "cancel", "reschedule", "check" })
                 items.Add(new Entry { Title = "更新待核对", Kind = "check", Inbox = true, InboxChange = change });
@@ -105,6 +108,8 @@ namespace WeChatTaskAssistant
                     !display.Contains(items[0].Title) && !display.Contains(password) &&
                     !display.Contains(items[0].Project) && !display.Contains("测试进度"), "schema 3, no clear text");
                 var result = Transfer.Import(path, password);
+                Expect(items[0].Attachments.Count == 1 && result.All(entry => entry.Attachments.Count == 0),
+                       "local attachment references remain on the source device");
                 Expect(result.Count == items.Count && result[0].Title == items[0].Title &&
                     result[0].Id == items[0].Id && result[0].Created == items[0].Created &&
                     result[0].Remind == date && result[0].Remind.Value.Kind == date.Kind &&
@@ -124,8 +129,10 @@ namespace WeChatTaskAssistant
                     result.Skip(3).All(e => e.Inbox) && result.Skip(3).Select(e => e.InboxChange)
                         .SequenceEqual(new[] { "complete", "cancel", "reschedule", "check" }), "bounded inbox flags");
                 Reject<InvalidDataException>(() => Transfer.Import(path, "错误口令-12345"), "incorrect password");
+                items[0].Attachments.Clear();
                 Transfer.Export(path, password, items);
                 byte[] b = File.ReadAllBytes(path);
+                Expect(a.Length == b.Length, "attachment paths do not increase the transfer payload");
                 Expect(!a.SequenceEqual(b), "new random salt and IV");
 
                 bool failed = false;
