@@ -19,6 +19,10 @@ namespace WeChatTaskAssistant
             if(!preview)
             {
                 ExtractionTests.Run();Console.WriteLine("Extraction OK");
+                DocumentFileTests.Run();Console.WriteLine("File reading, encodings, CSV and input limits OK");
+                DocumentTasksTests.Run();Console.WriteLine("Document task rules, tables and checklists OK");
+                OfficeTextTests.Run();Console.WriteLine("Word, PowerPoint and Excel OK");
+                FileOcrTests.Run();Console.WriteLine("Local PDF and image OCR OK");
                 AiTasksTests.Run();Console.WriteLine("AI schema, grounding and validation OK");
                 AiOptionsTests.Run();CodexClientTests.Run();Console.WriteLine("Model preferences, catalog and arguments OK");
                 MatchingTests.Run();Console.WriteLine("Matching OK");
@@ -101,6 +105,7 @@ namespace WeChatTaskAssistant
             Refresh();
             ProbeModes(preview);
             ProbeAiSettings(preview);
+            ProbeFiles(preview);
             ProbeMail(preview);
             Layout(Body,984,645,"Home",preview);
             var guide=GuideDialog();

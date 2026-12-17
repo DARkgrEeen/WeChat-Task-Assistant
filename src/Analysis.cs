@@ -16,7 +16,7 @@ namespace WeChatTaskAssistant
         void ShowAnalysisStatus()
         {
             inboxNotice=false;
-            tray.ShowBalloonTip(2400,"Codex 正在整理上一屏消息","完成后会显示结果。可右键托盘图标取消整理。",System.Windows.Forms.ToolTipIcon.Info);
+            tray.ShowBalloonTip(2400,"Codex 正在整理内容","完成后会显示结果。可右键托盘图标取消整理。",System.Windows.Forms.ToolTipIcon.Info);
         }
         static List<Candidate> LocalFallback(List<ChatLine> chosen,DateTime at)
         {
@@ -89,22 +89,23 @@ namespace WeChatTaskAssistant
             var cited=new HashSet<int>(tasks.SelectMany(t=>t.EvidenceIds??new int[0]));
             return chosen.Where((line,i)=>!cited.Contains(i+1)).ToList();
         }
-        static void ShowUnused(Panel panel,List<ChatLine> lines)
+        static void ShowUnused(Panel panel,List<ChatLine> lines,bool document=false)
         {
             if(lines==null || lines.Count==0)return;
             var list=new StackPanel();
             foreach(var line in lines){
                 string who=string.IsNullOrWhiteSpace(line.Speaker)?(line.Mine==true?"我":line.Mine==false?"对方":"方向不明"):line.Speaker;
-                Add(list,Txt(who+"："+line.Text,13,Muted),6).LineHeight=20;
+                Add(list,Txt(document && line.Mine==null && string.IsNullOrEmpty(line.Speaker)?line.Text:who+"："+line.Text,13,Muted),6).LineHeight=20;
             }
-            Add(panel,new Expander{Header="未作为任务依据的消息  ·  "+lines.Count+" 条",FontSize=13,
+            Add(panel,new Expander{Header="未作为任务依据的"+(document?"段落":"消息")+"  ·  "+lines.Count+" 条",FontSize=13,
                 Content=list,Foreground=Color(Secondary)},12);
         }
-        async Task<List<Candidate>> AnalyzeAsync(List<ChatLine> input,DateTime at,Action<List<ChatLine>> report)
+        async Task<List<Candidate>> AnalyzeAsync(List<ChatLine> input,DateTime at,Action<List<ChatLine>> report,bool document=false)
         {
             var chosen=input;
             bool send=autoSend;
-            if(!autoSend || aiSettingsDamaged) {
+            // A file always has its own explicit, per-request confirmation.
+            if(!document && (!autoSend || aiSettingsDamaged)) {
                 chosen=null;
                 Show(PreviewDialog(input,at,(selection,ai)=>{chosen=selection;send=ai;}),true);
                 if(chosen==null || exiting)return null;
@@ -117,15 +118,15 @@ namespace WeChatTaskAssistant
             bool empty=false;
             try {
                 var options=ai;
-                var prompt=AiTasks.Prompt(chosen,at,options.Polish);
+                var prompt=AiTasks.Prompt(chosen,at,options.Polish,document);
                 ShowAnalysisStatus();
                 var result=await CodexClient.RunAsync(prompt,request.Token,options);
                 request.Token.ThrowIfCancellationRequested();
                 if(exiting)return null;
-                var found=AiTasks.Parse(result,chosen,at,options.Polish);
+                var found=AiTasks.Parse(result,chosen,at,options.Polish,document);
                 if(found.Count>0){report(UnusedLines(chosen,found));return found;}
                 empty=true;
-                reason="已分析 "+chosen.Count+" 条消息，没有发现需要你执行或跟进的事项，未添加任务。";
+                reason="已分析 "+chosen.Count+(document?" 个段落":" 条消息")+"，没有发现需要你执行或跟进的事项，未添加任务。";
             } catch(OperationCanceledException) {return null;}
             catch(InvalidOperationException ex) {reason=ex.Message;}
             catch(Exception) {reason="Codex 暂时无法完成整理。";}
@@ -138,16 +139,17 @@ namespace WeChatTaskAssistant
             bool local=false;
             var u=Make(empty?"没有发现待办":"这次没有生成任务",reason,465);
             if(empty){
-                ShowUnused(u.Content,chosen);
+                ShowUnused(u.Content,chosen,document);
                 u.Action("知道了",()=>u.Win.Close(),true);
                 u.Action("改用本地提取",()=>{local=true;u.Win.Close();});
             }else{
-                Add(u.Content,Txt("可以用本地规则重新分析刚才选中的文字，无需重新截图，也不会再次发送。",13,Muted)).LineHeight=21;
+                Add(u.Content,Txt("可以用本地规则重新分析刚才选中的文字，不会再次发送。",13,Muted)).LineHeight=21;
                 u.Action("改用本地提取",()=>{local=true;u.Win.Close();},true);
                 u.Action("取消",()=>u.Win.Close());
             }
             Show(u,true);
-            return local?LocalFallback(chosen,at):null;
+            if(!local)return null;
+            return document?await Task.Run(()=>DocumentTasks.Extract(chosen,at)):LocalFallback(chosen,at);
         }
     }
 }

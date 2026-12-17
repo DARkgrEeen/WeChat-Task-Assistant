@@ -8,7 +8,7 @@ $meta = Get-ChildItem -Path "$([Environment]::GetFolderPath('ProgramFilesX86'))\
 if (!$meta) {throw 'Windows 10 or 11 SDK required.'}
 foreach($dir in 'build','dist'){if (!(Test-Path $dir)){New-Item -Type Directory $dir | Out-Null}}
 $opts = @('/nologo','/noconfig','/nostdlib+','/codepage:65001','/langversion:latest','/optimize+','/platform:anycpu','/deterministic+',"/r:$($meta.FullName)")
-foreach ($ref in ('mscorlib System System.Core System.Drawing System.Windows.Forms System.Xaml System.Runtime System.Runtime.InteropServices.WindowsRuntime System.Runtime.WindowsRuntime System.Security System.Runtime.Serialization System.Xml System.Xml.Linq System.Net.Http System.Web.Extensions System.Configuration System.Data System.IO System.Collections System.Threading.Tasks System.Numerics System.ObjectModel System.Net.Primitives WPF\WindowsBase WPF\PresentationCore WPF\PresentationFramework' -split ' ')){
+foreach ($ref in ('mscorlib System System.Core System.Drawing System.Windows.Forms System.Xaml System.Runtime System.Runtime.InteropServices.WindowsRuntime System.Runtime.WindowsRuntime System.Security System.Runtime.Serialization System.Xml System.Xml.Linq System.Net.Http System.Web.Extensions System.Configuration System.Data System.IO System.IO.Compression System.Collections System.Threading.Tasks System.Numerics System.ObjectModel System.Net.Primitives WPF\WindowsBase WPF\PresentationCore WPF\PresentationFramework' -split ' ')){
   $opts += "/r:$fx\$ref.dll"
 }
 if ($Module){

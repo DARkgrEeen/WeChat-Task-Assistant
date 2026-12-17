@@ -187,12 +187,12 @@ namespace WeChatTaskAssistant
             title.Margin=new Thickness(0,0,8,0);
             top.Children.Add(title);paint();
         }
-        Dialog ReviewWindow(List<Candidate> found,bool demo,List<ChatLine> ignored=null)
+        Dialog ReviewWindow(List<Candidate> found,bool demo,List<ChatLine> ignored=null,bool document=false)
         {
             int repeats;
             bool fromInbox=found.Any(c=>c.DraftId!=null);
             var plan=Plan(found,demo?new List<Entry>():items,out repeats);
-            string label=found.Any(c=>c.Ai)?"Codex 整理  ·  ":"";
+            string label=document?"文件提取  ·  ":found.Any(c=>c.Ai)?"Codex 整理  ·  ":"";
             var u=Make(demo?"示例提取":plan.Count==0?"这些任务已经在清单里":label+"核对 "+plan.Count+" 项任务",
                 demo?"以下为虚构对话，体验结束后不会保存。":
                 plan.Count==0?"已自动跳过 "+repeats+" 项完全重复的待办。原任务和提醒保持不变。"+(fromInbox?"可以在收集箱移除这些草稿。":""):
@@ -200,8 +200,10 @@ namespace WeChatTaskAssistant
                 (fromInbox?"日期按收集当天推算。跳过的草稿会留在收集箱。":
                 found.Any(c=>c.Ai)?"日期按提取当天推算。相似、变动和有疑点的任务默认跳过，请核对后选择。":
                 "日期按今天推算。相似或有变动的任务默认跳过，请选择处理方式。"),604,710);
+            if(document && found.Count==32 && found.All(c=>c.Ai))
+                Add(u.Content,Txt("已达到 Codex 单次 32 项上限，建议分段提取并检查遗漏。",13,Red));
             foreach(var item in plan)ReviewCard(u,item,demo);
-            ShowUnused(u.Content,ignored);
+            ShowUnused(u.Content,ignored,document);
             if(!demo&&plan.Count!=0){
                 u.Action("确认保存",()=>{
                     try{

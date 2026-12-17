@@ -16,7 +16,7 @@ using System.Security.Principal;
 
 [assembly: AssemblyTitle("微信任务助手")]
 [assembly: AssemblyDescription("本地识别与任务跟进")]
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace WeChatTaskAssistant
@@ -113,6 +113,7 @@ namespace WeChatTaskAssistant
             Body = Program.Load<Grid>("Home.xaml");
             Home.Content = Body;
             WireInbox();
+            WireFiles();
             Get<Button>("Mode").Click += (s,e) => { if(analysisRequest!=null)CancelAnalysis();else ChooseMode(); };
             Get<Button>("Add").Click += (s,e) => Edit(null);
             Get<Button>("Guide").Click += (s,e) => Guide();
@@ -150,6 +151,7 @@ namespace WeChatTaskAssistant
             menu.Items.Add("微信任务助手  " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3)).Enabled=false;
             menu.Items.Add("打开微信任务助手",null,(s,e)=>Open());
             menu.Items.Add("新建任务",null,(s,e)=>{Open();if(!choosing && !busy && dialogs==0)Edit(null);});
+            menu.Items.Add("从文件提取",null,(s,e)=>{Open();ImportFile(null);});
             menu.Items.Add("使用与设置",null,(s,e)=>{Open();if(!choosing && !busy && dialogs==0)Settings();});
             menu.Items.Add("切换整理模式",null,(s,e)=>{Open();if(!choosing && !busy && dialogs==0)ChooseMode();});
             menu.Items.Add("取消本次 AI 整理",null,(s,e)=>CancelAnalysis());

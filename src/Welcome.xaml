@@ -12,7 +12,7 @@
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,10">
     <Grid VerticalAlignment="Center" MaxWidth="694">
       <StackPanel Name="Choices">
-        <TextBlock Text="想怎样整理聊天？" HorizontalAlignment="Center" FontSize="27" FontWeight="SemiBold"/>
+        <TextBlock Text="想怎样提取任务？" HorizontalAlignment="Center" FontSize="27" FontWeight="SemiBold"/>
         <TextBlock Text="选择本次使用的模式，进入清单后可以切换。" Foreground="#5A6980" HorizontalAlignment="Center" Margin="0,9,0,29"/>
         <UniformGrid Columns="2" Rows="1">
           <Button Name="Local" AutomationProperties.Name="本地模式" HorizontalContentAlignment="Stretch" Padding="23,23" Margin="0,0,8,0">
@@ -21,7 +21,7 @@
                 <Path Width="24" Height="24" Data="M4,4 H20 Q22,4 22,6 V16 Q22,18 20,18 H4 Q2,18 2,16 V6 Q2,4 4,4 M12,18 V21 M8,21 H16 M8,11 L11,14 L16,8" Stroke="#425675" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
               </Border>
               <TextBlock Text="本地模式" FontSize="19" FontWeight="SemiBold" Margin="0,15,0,7"/>
-              <TextBlock Text="使用本机规则提取待办。无需登录，聊天内容留在这台电脑上。" Foreground="#54647D" LineHeight="23" TextWrapping="Wrap" MinHeight="54"/>
+              <TextBlock Text="用本机规则分析聊天或文件。无需登录，所有内容留在这台电脑上。" Foreground="#54647D" LineHeight="23" TextWrapping="Wrap" MinHeight="54"/>
               <TextBlock Text="直接使用   →" FontWeight="SemiBold" Margin="0,19,0,0" Foreground="#384A63"/>
             </StackPanel>
           </Button>
@@ -60,5 +60,5 @@
       </Border>
     </Grid>
   </ScrollViewer>
-  <TextBlock Name="StartNote" Grid.Row="2" Text="仅在你按下快捷键时提取   ·   两种模式共用本机任务清单" HorizontalAlignment="Center" FontSize="12" Foreground="#697992" Margin="0,6,0,22"/>
+  <TextBlock Name="StartNote" Grid.Row="2" Text="按快捷键提取微信消息，或选择文件预览   ·   两种模式共用本机任务清单" HorizontalAlignment="Center" FontSize="12" Foreground="#697992" Margin="0,6,0,22"/>
 </Grid>

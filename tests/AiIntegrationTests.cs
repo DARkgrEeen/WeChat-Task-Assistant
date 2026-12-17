@@ -35,6 +35,15 @@ namespace WeChatTaskAssistant
                     !t.Cleaned.Contains("吧星河") && t.Source.Contains("吧星河") && t.Due==at.Date.AddDays(1).AddHours(15)))
                 throw new Exception("Unexpected semantic result for fictional conversation");
             Console.WriteLine("Live Codex extraction from synthetic conversation OK");
+            var file=DocumentTasks.Lines("星河项目例会纪要\n会议室已预订。\n行动项\n- [ ] 我负责明天下午三点前提交报价单。\n- [x] 更新已归档的项目通讯录。\n- [ ] 我已请小林周五前交付演示材料，我来跟进。");
+            string document=CodexClient.RunAsync(AiTasks.Prompt(file,at,document:true),CancellationToken.None,settings).GetAwaiter().GetResult();
+            var found=AiTasks.Parse(document,file,at,document:true);
+            foreach(var t in found)Console.WriteLine(t.Kind+" "+t.Title+" "+t.Person+" "+t.Due?.ToString("yyyy-MM-dd HH:mm"));
+            if(found.Count!=2 || !found.Any(t=>t.Kind=="todo" && t.Title.Contains("报价") && t.EvidenceIds.Contains(4) &&
+                t.Due==at.Date.AddDays(1).AddHours(15)) || !found.Any(t=>t.Kind=="follow" && t.Person.Contains("小林") &&
+                t.EvidenceIds.Contains(6)) || found.Any(t=>t.EvidenceIds.Contains(5)))
+                throw new Exception("Unexpected semantic result for fictional minutes");
+            Console.WriteLine("Live Codex extraction from synthetic document OK");
             return 0;
         }
     }

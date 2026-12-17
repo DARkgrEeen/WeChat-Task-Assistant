@@ -114,7 +114,7 @@ namespace WeChatTaskAssistant
                 row.Children.Add(Txt(pages[i],14,color,active));
                 if(i==1 || i==7) Add(nav,new Border{Height=1,Background=Color("#E2E6EC")},9).Margin=new Thickness(10,9,10,7);
                 var b=Add(nav,Btn("",()=>Navigate(i),"Plain"),2);
-                b.Padding=new Thickness(10,7,10,7);b.Content=row;
+                b.Padding=new Thickness(10,5,10,5);b.Content=row;
                 b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
                 if(active)b.Background=Color("#E7EEFF");
             }
@@ -150,14 +150,15 @@ namespace WeChatTaskAssistant
                 page==9?"按截止时间排序":page==10?"只统计进行中的任务":"已设提醒 "+shown.Count(x=>x.Remind.HasValue)+" 项";
             Get<ScrollViewer>("Empty").Visibility=shown.Count==0?Visibility.Visible:Visibility.Collapsed;
             var sc=Get<ScrollViewer>("Scroller");sc.Visibility=shown.Count>0?Visibility.Visible:Visibility.Collapsed;
-            Get<TextBlock>("EmptyHeader").Text=q!=""?"没有匹配的任务":page==0?"从一次对话开始":page==4?"还没有归档记录":
+            Get<TextBlock>("EmptyHeader").Text=q!=""?"没有匹配的任务":page==0?"从聊天或文件提取任务":page==4?"还没有归档记录":
                 page==7?"把相关任务放进同一个项目":page==8?"收集箱已清空":page==9?"暂时没有需要检查的任务":
                 page==10?"暂无进行中的任务":"暂无"+pages[page]+"的任务";
-            Get<TextBlock>("EmptyText").Text=q!=""?"试试其他关键词，或切换到全部待办。":page==0 && !ocrReady?"在「使用与设置」查看中文识别组件的安装说明。":
+            Get<TextBlock>("EmptyText").Text=q!=""?"试试其他关键词，或切换到全部待办。":page==0 && !ocrReady?"拖入 Office 文档或文本即可提取任务。\n微信、图片和 PDF 识别需要安装中文识别组件。":
                 page==0 && items.Any(x=>x.Inbox)?"收集箱还有待核对的草稿。确认后，任务会出现在这里。":
-                page==0 && shortcut!=Off?"在微信里按 "+hot+"，提取你要做和需要跟进的事。\n"+
+                page==0 && shortcut!=Off?"把文件拖到这里预览，或在微信里按 "+hot+" 提取消息。\n"+
                 (useCodex?(autoSend?"识别文字会直接发送给 Codex，可在设置里恢复预览。":"先选择并核对文字，再发送给 Codex 整理。"):
-                quickMode?"草稿会放入收集箱，稍后可以集中核对。":"核对后保存，或直接新建一条任务。"):
+                quickMode?"微信草稿会放入收集箱，稍后可以集中核对。":"核对后保存，或直接新建一条任务。"):
+                page==0?"把文件拖到这里预览，或在设置里启用微信提取快捷键。":
                 page==4?"勾选任务后，可以在这里找回。":page==7?"新建任务时填写项目名，或用「批量整理」选择多条任务。":
                 page==8?"开启左下角的「快速收集」，提取后就能继续阅读。":page==9?"临近截止、长期未跟进或缺少提醒的事项会出现在这里。":
                 page==10?"任务按联系人分组，可统一称呼或整理沟通内容。":"可以切换清单，或手动新建任务。";

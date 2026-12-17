@@ -29,6 +29,9 @@
               ToolTip="开启后，按快捷键只保存加密草稿。在收集箱核对后才会提醒。"/>
           </StackPanel>
         </Border>
+        <Button Name="ImportFile" Style="{StaticResource Plain}" HorizontalContentAlignment="Left" Padding="10,7" ToolTip="选择文件或拖入清单，支持 PDF、图片、Office 文档和文本。先在本机预览。">
+          <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center"/><TextBlock Margin="12,0,0,0" Text="从文件提取"/></StackPanel>
+        </Button>
         <Button Name="Guide" Style="{StaticResource Plain}" HorizontalContentAlignment="Left" Padding="10,7" ToolTip="用虚构消息练习提取和跟进，可随时退出">
           <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE82D;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center"/><TextBlock Margin="12,0,0,0" Text="新手引导"/></StackPanel>
         </Button>

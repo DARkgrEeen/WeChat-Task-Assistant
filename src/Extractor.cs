@@ -176,6 +176,10 @@ namespace WeChatTaskAssistant
         private static readonly Regex Done = new Regex(
             @"已(?:经)?[签交发付寄][。！!啦了]?$|(?:已(?:经)?|都|刚刚|刚才).{0,8}(?:做完|完成|提交|处理|确认|解决|发出|发送|发给|发了|发你|交付|上传|搞定|更新|寄出|付了|通过|结清|签收|发到|发群|发过|整理好|办妥|办结|签署|付款|审核|批准|交上|开票)|(?:发给你|发你|确认|处理|交上去|提交|寄出|解决|完成|搞定|付过|办妥|开完票)(?:过|好|完|出)?了|(?<!研|开)(?:整理|发|交|写|做|改|弄|签|审|办)(?:(?:过|好|完|出)了|了(?=[。！!，,]|$))|(?:已完成|已办结|搞定|整理完毕|已办妥|处理完毕|已结清|已签字|已盖章|已验收|已审批|已核对|已提交|已交付|已修复|已支付|已解决|已发送|已签署|已上传)[。！!啦了]?$");
 
+        // Asking someone to submit the work does not mean they have submitted it.
+        static bool IsDone(string body) => Done.IsMatch(body) &&
+            !Regex.IsMatch(body, @"已经?(?:要求|通知|让|安排|请|委托)|能完成|没提交|没处理|已收到");
+
         internal static string ChangeOf(string text)
         {
             string body = Clean(text);
@@ -183,7 +187,7 @@ namespace WeChatTaskAssistant
             if (Regex.IsMatch(body, @"^(?:(?:请|麻烦|你帮我|你来|我来|记得|帮我|需要|请你|务必).{0,10})(?:取消|撤销|作废)")) return "";
             if (Regex.IsMatch(body, @"取消|作废|不(?:需要|用|需|做|交|发|开).{0,12}了|不再需要|无需再|撤销")) return "cancel";
             if (Redirect.IsMatch(body) && !Regex.IsMatch(body, @"先别|停止")) return "reschedule";
-            if (Done.IsMatch(body) && !Regex.IsMatch(body, @"已经?要求|已经?通知|已经?让|已安排|能完成|没提交|没处理|已收到")) return "complete";
+            if (IsDone(body)) return "complete";
             return "";
         }
         private static readonly Regex GroupMention = new Regex(
@@ -289,7 +293,7 @@ namespace WeChatTaskAssistant
 
                     Match change = Redirect.Match(body);
                     bool question = Regex.IsMatch(body, @"(?:[吗么呢]|没有|了吗|了没|好了没|完没|怎么样|如何|进度)[?？。!！]*$|[?？]$|是否|有没有|还没|尚未|未完成|没完成|没发");
-                    bool update = change.Success || (!question && Done.IsMatch(body));
+                    bool update = change.Success || (!question && IsDone(body));
                     bool offer = Offer.IsMatch(body);
                     bool request = Request.IsMatch(body);
                     bool action = Action.IsMatch(body);

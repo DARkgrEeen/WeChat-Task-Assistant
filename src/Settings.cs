@@ -23,7 +23,7 @@ namespace WeChatTaskAssistant
             Add(capture,Txt(language,13,ocrReady?Accent:Red),7);
             var rules=Box(u.Content);
             Add(rules,Txt("识别与提醒",15,Ink,true));
-            Add(rules,Txt(useCodex?"Codex 模式  ·  仅按快捷键时处理。截图留在本机，所选文字交给 Codex 整理。":"本地模式  ·  本机识别并分析，不调用 Codex。请核对小字、昵称和相对日期。",13,Muted),7).LineHeight=21;
+            Add(rules,Txt(useCodex?"Codex 模式  ·  截图和文件留在本机。下方预览设置只影响微信快捷键，文件文字每次发送前都需确认。":"本地模式  ·  本机识别并分析，不调用 Codex。可在清单左侧选择「从文件提取」，也可拖入文件。",13,Muted),7).LineHeight=21;
             var preview=Add(rules,new CheckBox{Content=" 发送给 Codex 前先预览文字",IsChecked=!autoSend,
                 Visibility=useCodex?Visibility.Visible:Visibility.Collapsed},9);
             preview.ToolTip="取消勾选后，本次运行按快捷键会直接发送本次识别的全部消息。";

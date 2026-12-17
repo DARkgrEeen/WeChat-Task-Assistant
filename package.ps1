@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-# Run .\package.ps1 or pin the release with .\package.ps1 -ExpectedVersion 2.4.0.0
+# Run .\package.ps1 or pin the release with .\package.ps1 -ExpectedVersion 2.5.0.0
 [CmdletBinding()]
 param([version]$ExpectedVersion)
 
